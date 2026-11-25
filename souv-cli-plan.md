@@ -28,7 +28,7 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
 - 4.4: the timeline shows events by start date and items whose date the person chose (`dateChosen`).
 - Q6: `Format.md` §4 and §6 answer `with_person`, `is_source_for`, `circle`, `actions` and `types`. The guide is
   the RTF notes whose title starts with a number, in number order, `0` being "Start here" (Bas, 2026-11-25; 4.4).
-- Q4: Python. Q7: `souv`. Q5: `souv`'s own code is MIT; a license for a Box's content is still open.
+- Q4: Python. Q7: `souv`. Q5: `souv`'s own code is MIT; a Box's content, see the license below.
 - M1: `unpack` extracts the Box folder as it is in the zip (skipping `__MACOSX/` and `._` entries, with the
   limits of `Format.md` §10 rule 1); it does not merge like the app. `pack` gives each entry its file's
   modified time; it puts a fresh export in the zip and leaves the folder as it is (4.1: never write to the
@@ -49,6 +49,10 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
   is checked in Python by `tools/check_exports.py`: html5lib reports no HTML5 parse error, no id is used twice,
   and every link and image resolves. A HEIC image shows only in Safari, so `export` and `pack` warn of one on
   stderr; the preview keeps it as it is.
+- M5: `diff` reports each change per field (a sidecar field, a property value, a relation's word, note or values,
+  a row's label, unit, domain…), and an edit to an item's own file as "file changed", by its bytes. `path` leaves
+  out "is a" and "is a kind of" unless `--classes`, so members of one class are not all two steps apart. The
+  `--json` output of every command is documented in `json.md`, linked from the README (Bas, 2026-11-25).
 
 ## 0. How to use this plan
 
