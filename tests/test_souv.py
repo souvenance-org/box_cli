@@ -156,10 +156,24 @@ class SouvTests(unittest.TestCase):
             "W07": {**two, "relations.jsonl": relation(type="subclass_of") + "\n" + relation(id="R2", **{"from": "A2"}, to="A1", type="subclass_of")},
             "W08": {"a.md": ""},
         }
-        for rule, files in cases.items():
+        more = [  # the other ways a rule can fail
+            ("E02", {"a.md": "", "a.md.meta.json": "{"}),
+            ("E02", {"a.md": "", "a.md.meta.json": {"id": "A1", "type": "note"}}),
+            ("E03", {**two, "relations.jsonl": relation() + "\n" + relation(type="cites")}),
+            ("W06", {**two, "relations.jsonl": relation(type="teleports")}),
+            ("W06", {**two, "a.md.meta.json": note("A1", schemaVersion=4)}),
+        ]
+        for rule, files in list(cases.items()) + more:
             with self.subTest(rule):
                 shutil.rmtree(os.path.join(self.tmp, "Box"), ignore_errors=True)
                 self.assertIn(rule, self.rules(self.box(files)))
+
+        shutil.rmtree(os.path.join(self.tmp, "Box"))
+        words = [{"id": "W1", "label": "w"}, {"id": "P1", "label": "p", "value": "integer", "domain": "W1"}]
+        self.assertNotIn("E06", self.rules(self.box({**two, "relation-labels.json": words})))
+        stale = {"ro-crate-metadata.json": {"@graph": [{"@id": "./", "contentDigest": "sha256:0"}]}}
+        self.assertEqual(Box(self.box(stale)).export_state(), "stale")
+        self.assertIn(("W05", "ro-crate-metadata.json", "the export is stale"), validate.findings(Box(self.box(stale))))
 
     def test_unpack_then_pack_keeps_every_file_and_date(self):
         for path in [SAMPLE] + APP_MADE:
