@@ -9,8 +9,8 @@ skill: `scripts/build_box.py` writes the format, `reference/spec.md` describes t
 ## Status, 2026-11-25
 
 Built in `souv/` (run from the repository: `python3 -m souv …`, tests `python3 -m unittest discover tests`):
-the reader, `info`, `ls`, `validate`, `export` to JSON-LD and HTML, `unpack`, `pack` and `show`. Not built: `path`,
-`diff`, `build`, `spec`, the writer, the search box.
+the reader, `info`, `ls`, `show`, `path`, `diff`, `validate`, `export` to JSON-LD and HTML, `unpack` and `pack`:
+milestones M0–M5. Not built: `build` and `spec` (M6, dropped), the writer, the search box.
 
 Where the code departs from the text below, the code and `box-fixtures/Format.md` are right:
 
@@ -53,6 +53,9 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
   a row's label, unit, domain…), and an edit to an item's own file as "file changed", by its bytes. `path` leaves
   out "is a" and "is a kind of" unless `--classes`, so members of one class are not all two steps apart. The
   `--json` output of every command is documented in `json.md`, linked from the README (Bas, 2026-11-25).
+  Built: `diff` also compares `memory.json` (as `box`, without `exportedAt`); `path` exits 1 when there is none;
+  `info` shows `license` and `formatVersion` (4.2 asked for the format version). Plain output fits 80 columns:
+  `info` wraps a long line, the other commands cut it with `…`.
 
 ## 0. How to use this plan
 

@@ -43,13 +43,16 @@ The package is flat (the multi-package layout in plan §5.2 was not adopted):
   met while loading become `box.findings` rather than exceptions; only an unreadable Box raises `BoxError`.
   Ids are normalised with `uid()` (upper case). It also derives the class graph (`is_a`, `kind_of`,
   `classes`, `classes_of`) and the content digest (plan §6.5) used to tell whether an export is current.
+- `diff.py` — `changes(a, b)`: what was added, removed or changed between two Boxes, per field, matched by id.
 - `validate.py` — `findings(box)` returns `(rule, where, message)` tuples; `E..` are errors, `W..` warnings
   (rules in plan §4.3). Each rule has a broken-Box case in `test_each_broken_box_trips_its_rule`.
 - `jsonld.py` / `html.py` — pure functions `export(box) -> bytes`, deterministic (no clock, no environment),
   following the mapping in plan §6.3. The app (Souvenance) implements the same export; the two must agree
   after JSON parsing (D12). `html.py` contains its own small Markdown/RTF renderers that must emit only safe
   HTML (`test_a_hostile_box_renders_as_text`).
-- `cli.py` — argparse, one function per command. Exit codes: 0 fine, 1 findings, 2 usage, 3 Box unreadable.
+- `cli.py` — argparse, one function per command. Exit codes: 0 fine, 1 findings (or a difference, or no path),
+  2 usage, 3 Box unreadable. Plain output goes through `fit()` to stay within 80 columns; `--json` output is never
+  shortened, and every field of it must be explained in `json.md` (a test checks).
   `export --in-place` on a `.mem` rewrites the zip via a `.partial` file and `os.replace`, keeping every other
   entry, with a fixed timestamp so re-exporting is byte-identical. `unpack` and `pack` live here too; `pack`
   puts a fresh export in the zip without writing to the folder, and checks the result with `box.limits`.

@@ -11,7 +11,7 @@ import tempfile
 import unittest
 import zipfile
 
-from souv import html, jsonld, validate
+from souv import diff, html, jsonld, validate
 from souv.box import EXPORT, Box, uid
 from souv.cli import main
 
@@ -239,6 +239,90 @@ class SouvTests(unittest.TestCase):
                 self.assertEqual(main(["pack", folder, "--no-export"]), 0)
                 read = lambda box: {n: (box.read(n), box.modified(n)) for n in box.names}
                 self.assertEqual(read(Box(folder + ".mem")), read(Box(path)))
+                self.assertEqual(diff.changes(Box(path), Box(folder + ".mem")), [])     # UC5
+
+    def test_diff_finds_each_kind_of_edit(self):
+        main_quiet = lambda *argv: self.run_quiet(*argv)[0]
+        folder = os.path.join(self.tmp, "Box maker sample")
+        self.assertEqual(main_quiet("unpack", SAMPLE, self.tmp), 0)
+
+        def edit(name, change):
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                data = json.load(f)
+            change(data)
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False)
+        edit("Jupiter.record.json.meta.json", lambda d: (d.update(stars=4), d["properties"].update(Diameter=142984)))
+        edit("memory.json", lambda d: d.update(license="All rights reserved", exportedAt="2030-01-01T00:00:00Z"))
+        edit("relation-labels.json", lambda rows: rows[0].update(label="circles"))
+        with open(os.path.join(folder, "Moon.md"), "a", encoding="utf-8") as f:
+            f.write("One more line.\n")
+        with open(os.path.join(folder, "relations.jsonl"), encoding="utf-8") as f:
+            first, *rest = f.read().splitlines()
+        with open(os.path.join(folder, "relations.jsonl"), "w", encoding="utf-8") as f:
+            f.write("\n".join(rest) + "\n")
+        with open(os.path.join(folder, "Saturn.md"), "w", encoding="utf-8") as f:
+            f.write("# Saturn\n")
+        with open(os.path.join(folder, "Saturn.md.meta.json"), "w", encoding="utf-8") as f:
+            json.dump({"id": "5A7C0000-0000-4000-8000-000000000001", "type": "note", "title": "Saturn"}, f)
+
+        changes = diff.changes(Box(SAMPLE), Box(folder))
+        found = {(c["kind"], c["change"], c["title"]): c["fields"] for c in changes}
+        self.assertEqual(found[("box", "changed", "Box maker sample")],
+                         {"license": ["https://creativecommons.org/licenses/by/4.0/", "All rights reserved"]})
+        self.assertEqual(found[("item", "changed", "Jupiter")], {"stars": [5, 4], "property Diameter": [139820, 142984]})
+        self.assertEqual(list(found[("item", "changed", "Moon")]), ["file"])
+        self.assertIn(("item", "added", "Saturn"), found)
+        self.assertEqual([k for k in found if k[0] == "word"][0][1:], ("changed", "circles"))
+        self.assertEqual([(c["change"], c["id"]) for c in changes if c["kind"] == "relation"],
+                         [("removed", json.loads(first)["id"].upper())])
+        self.assertEqual(len(found), 6)
+        self.assertEqual(main_quiet("diff", SAMPLE, folder), 1)
+        self.assertEqual(main_quiet("diff", SAMPLE, SAMPLE), 0)
+
+    def test_path_reads_the_shortest_chain(self):
+        def path(*argv):
+            code, out = self.run_quiet("path", SAMPLE, *argv, "--json")
+            return code, [(s["reads"], s["title"]) for s in json.loads(out)["steps"]] if code == 0 else None
+        self.assertEqual(path("io", "juno arrives at jupiter"),
+                         (0, [("orbits", "Jupiter"), ("was visited by", "Juno arrives at Jupiter")]))
+        self.assertEqual(path("earth", "jupiter", "--classes"), (0, [("is a", "Planet"), ("has the example", "Jupiter")]))
+        self.assertNotIn("is a", [reads for reads, _ in path("earth", "jupiter")[1]])
+        self.assertEqual(path("io", "io"), (0, []))
+        folder = self.box({"a.md": "", "a.md.meta.json": {"id": "A1", "type": "note", "title": "a"},
+                           "b.md": "", "b.md.meta.json": {"id": "B1", "type": "note", "title": "b"}})
+        self.assertEqual(self.run_quiet("path", folder, "a", "b")[0], 1)
+
+    def test_json_fields_are_documented_and_plain_output_fits_80_columns(self):
+        with open(os.path.join(HERE, "..", "json.md"), encoding="utf-8") as f:
+            documented = f.read()
+
+        def keys(value):
+            if isinstance(value, dict):
+                for k, v in value.items():
+                    yield k
+                    if k not in ("items", "fields", "properties") or isinstance(v, list):
+                        yield from keys(v)
+            elif isinstance(value, list):
+                for v in value:
+                    yield from keys(v)
+        commands = [["info", SAMPLE], ["ls", SAMPLE], ["show", SAMPLE, "jupiter"], ["validate", SAMPLE],
+                    ["path", SAMPLE, "io", "juno arrives at jupiter"], ["diff", SAMPLE, APP_MADE[0]]]
+        for argv in commands:
+            with self.subTest(argv[0]):
+                for k in set(keys(json.loads(self.run_quiet(*argv, "--json")[1]))):
+                    self.assertTrue(f"`{k}`" in documented, f"json.md does not explain `{k}`")
+        for path in [SAMPLE] + APP_MADE:
+            for argv in (["info", path], ["ls", path], ["show", path, Box(path).relations[0]["from"]],
+                         ["path", path, Box(path).relations[0]["from"], Box(path).relations[-1]["to"]]):
+                with self.subTest(argv[0], box=os.path.basename(path)):
+                    self.assertTrue(all(len(line) <= 80 for line in self.run_quiet(*argv)[1].splitlines()))
+
+    def run_quiet(self, *argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = main(list(argv))
+        return code, out.getvalue()
 
     def test_pack_adds_a_current_export_and_leaves_the_folder(self):
         folder = self.box({"a.md": "", "a.md.meta.json": {"id": "A1", "type": "note", "title": "a"}})

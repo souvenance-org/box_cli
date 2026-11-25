@@ -1,23 +1,30 @@
-"""souv: read, check, export, unpack and pack a Souvenance Box. Exit 0 fine, 1 findings, 2 usage, 3 the Box cannot be read."""
+"""souv: read, check, compare, export, unpack and pack a Souvenance Box. Exit 0 fine, 1 findings, 2 usage, 3 the Box cannot be read."""
 import argparse
 import collections
 import json
 import os
 import sys
+import textwrap
 import time
 import zipfile
 
-from . import html, jsonld, validate
-from .box import EXPORT, Box, BoxError, entry_name, limits, uid
+from . import diff, html, jsonld, validate
+from .box import EXPORT, Box, BoxError, entry_name, limits, types, uid
 
 IMAGES = (".jpg", ".jpeg", ".png", ".heic", ".gif", ".webp")
+WIDTH = 80      # plain output fits 80 columns (UC4); --json is never shortened
+
+
+def fit(text):
+    return text if len(text) <= WIDTH else text[:WIDTH - 1] + "…"
 
 
 def info(args):
     box = Box(args.box)
     words = sum("value" not in r for r in box.rows.values())
     data = {"name": box.memory.get("name"), "id": box.memory.get("id"), "madeBy": box.memory.get("madeBy"),
-            "exportedAt": box.memory.get("exportedAt"),
+            "license": box.memory.get("license"), "exportedAt": box.memory.get("exportedAt"),
+            "formatVersion": box.format_version(),
             "items": dict(sorted(collections.Counter(i["meta"]["type"] for i in box.items.values()).items())),
             "relations": len(box.relations), "words": words, "properties": len(box.rows) - words,
             "export": box.export_state()}
@@ -28,7 +35,8 @@ def info(args):
             if isinstance(value, dict):
                 value = ", ".join(f"{n} {k}" for k, n in value.items())
             if value is not None:
-                print(f"{key + ':':12}{value}")
+                # Wrapped, not cut: a summary shows all it has.
+                print(textwrap.fill(str(value), WIDTH, initial_indent=f"{key + ':':15}", subsequent_indent=" " * 15))
     return 0
 
 
@@ -55,7 +63,7 @@ def ls(args):
         print(json.dumps(rows, ensure_ascii=False, indent=2))
     else:
         for r in rows:
-            print(f'{r["id"][:8]}  {r["type"]:8} {r["title"]}' + (f'  ({", ".join(r["classes"])})' if r["classes"] else ""))
+            print(fit(f'{r["id"][:8]}  {r["type"]:8} {r["title"]}' + (f'  ({", ".join(r["classes"])})' if r["classes"] else "")))
     return 0
 
 
@@ -81,9 +89,9 @@ def show(args):
     if args.json:
         print(json.dumps(data, ensure_ascii=False, indent=2))
         return 0
-    line = lambda key, value: print(f"{key + ':':{max(12, len(key) + 2)}}{value}")
+    line = lambda key, value: print(fit(f"{key + ':':{max(12, len(key) + 2)}}{value}"))
     unit = lambda name, value: f"{value} {box.by_label[name]['unit']}" if box.by_label.get(name, {}).get("unit") else value
-    print(data["title"])
+    print(fit(data["title"]))
     for key in ("id", "type", "path"):
         line(key, data[key])
     if data["classes"]:
@@ -94,8 +102,61 @@ def show(args):
         line(name, unit(name, p["value"]))
     for r in relations:
         extra = "".join(f"; {n}: {unit(n, v)}" for n, v in (r["properties"] or {}).items())
-        print(f'  {r["reads"]} {r["title"] or ""}' + (f'  ({r["note"]}{extra})' if r["note"] else f"  ({extra[2:]})" if extra else ""))
+        print(fit(f'  {r["reads"]} {r["title"] or ""}' + (f'  ({r["note"]}{extra})' if r["note"] else f"  ({extra[2:]})" if extra else "")))
     return 0
+
+
+def path(args):
+    box = Box(args.box)
+    start, goal = item(box, args.a), item(box, args.b)
+    title = lambda i: box.items[i]["meta"]["title"]
+    # Both directions of every relation between two items; "is a" and "is a kind of" only when asked.
+    steps = collections.defaultdict(list)
+    for r in sorted(box.relations, key=lambda r: uid(r["id"])):
+        ends = uid(r["from"]), uid(r.get("to") or "")
+        if all(e in box.items for e in ends) and (args.classes or not {"instance_of", "subclass_of"} & set(types(r))):
+            steps[ends[0]].append((r, False, ends[1]))
+            steps[ends[1]].append((r, True, ends[0]))
+    came, todo = {start: None}, collections.deque([start])     # breadth first: the first way found is a shortest
+    while todo and goal not in came:
+        here = todo.popleft()
+        for r, backwards, there in steps[here]:
+            if there not in came:
+                came[there] = (here, r, backwards)
+                todo.append(there)
+    if goal not in came:
+        print(fit(f'souv: no path from {title(start)} to {title(goal)}'
+                  + ("" if args.classes else ', not counting "is a" (try --classes)')), file=sys.stderr)
+        return 1
+    chain, here = [], goal
+    while came[here]:
+        before, r, backwards = came[here]
+        chain.append({"relation": r["id"], "reads": html.reading(box, r, backwards), "id": here, "title": title(here)})
+        here = before
+    chain.reverse()
+    if args.json:
+        print(json.dumps({"from": {"id": start, "title": title(start)}, "to": {"id": goal, "title": title(goal)},
+                          "steps": chain}, ensure_ascii=False, indent=2))
+    else:
+        print(fit(title(start)))
+        for step in chain:
+            print(fit(f'  {step["reads"]} {step["title"]}'))
+    return 0
+
+
+def compare(args):
+    found = diff.changes(Box(args.a), Box(args.b))
+    if args.json:
+        print(json.dumps(found, ensure_ascii=False, indent=2))
+        return 1 if found else 0
+    shown = lambda v: "–" if v is None else v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
+    short = lambda v: shown(v) if len(shown(v)) <= 24 else shown(v)[:23] + "…"
+    for c in found:
+        detail = "; ".join(f"{k} {short(v[0])} → {short(v[1])}" for k, v in c["fields"].items())
+        print(fit(f'{c["change"]:8} {c["kind"]:9}{c["title"]}' + (f": {detail}" if detail else "")))
+    if not found:
+        print("identical")
+    return 1 if found else 0
 
 
 def check(args):
@@ -208,6 +269,12 @@ def main(argv=None):
     p = commands.add_parser("show", help="an item's fields, properties and relations")
     p.add_argument("box"), p.add_argument("item", help="its id, a unique id prefix, or its title")
     p.add_argument("--json", action="store_true"), p.set_defaults(run=show)
+    p = commands.add_parser("path", help="the shortest chain of relations between two items")
+    p.add_argument("box"), p.add_argument("a"), p.add_argument("b")
+    p.add_argument("--classes", action="store_true", help='also through "is a" and "is a kind of"')
+    p.add_argument("--json", action="store_true"), p.set_defaults(run=path)
+    p = commands.add_parser("diff", help="what changed between two Boxes; exit 1 when they differ")
+    p.add_argument("a"), p.add_argument("b"), p.add_argument("--json", action="store_true"), p.set_defaults(run=compare)
     p = commands.add_parser("validate", help="check Boxes; findings on stderr, exit 1 on errors")
     p.add_argument("box", nargs="+"), p.add_argument("--strict", action="store_true", help="warnings fail too")
     p.add_argument("--json", action="store_true"), p.set_defaults(run=check)

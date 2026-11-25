@@ -5,12 +5,17 @@ A command-line tool for Souvenance Boxes (`.mem`). Python 3.9+, standard library
     souv info <box>                 what a Box holds, and whether its export is current
     souv ls <box> [--type T] [--class C]   one line per item
     souv show <box> <item>          an item's fields, properties and relations; by id, id prefix or title
+    souv path <box> <a> <b> [--classes]   the shortest chain of relations between two items
+    souv diff <a> <b>               what changed between two Boxes; exit 1 when they differ
     souv validate <box>… [--strict] check Boxes; exit 1 on errors (with --strict, on warnings too)
     souv export <box> --in-place    add ro-crate-metadata.json and ro-crate-preview.html to the Box
     souv unpack <box.mem> <dir>     extract the Box folder into dir
     souv pack <folder> [-o OUT.mem] [--no-export]   zip a Box folder, with a fresh export inside
 
-A Box is a `.mem` file or an unpacked Box folder. Add `--json` to `info`, `ls`, `show` and `validate` for machine output.
+A Box is a `.mem` file or an unpacked Box folder. Add `--json` to `info`, `ls`, `show`, `validate`, `path` and `diff`
+for machine output; `json.md` describes it. Plain output fits 80 columns.
+
+To keep a Box in git: `souv unpack`, edit or review, `souv pack`; `souv diff old.mem new.mem` lists what changed.
 
 Without installing: `python3 -m souv …` from this folder. Tests: `python3 -m unittest discover tests`.
 

@@ -172,6 +172,11 @@ class Box:
                 todo += self.kind_of.get(found, [])
         return seen
 
+    def format_version(self):
+        """The highest schemaVersion of the Box's sidecars and relations, or None."""
+        found = [x.get("schemaVersion") for x in [i["meta"] for i in self.items.values()] + self.relations]
+        return max([v for v in found if isinstance(v, int) and not isinstance(v, bool)], default=None)
+
     def row_of(self, relation):
         return self.rows.get(uid(relation.get("relation") or ""))
 

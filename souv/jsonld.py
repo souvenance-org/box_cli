@@ -152,7 +152,6 @@ def definitions():
 
 
 def graph(box):
-    versions = [x.get("schemaVersion") for x in [i["meta"] for i in box.items.values()] + box.relations]
     memory = box.memory
     root = {"@id": "./", "@type": ["Dataset", "Box"]}
     add(root, "identifier", urn(memory["id"]) if memory.get("id") else None)
@@ -162,7 +161,7 @@ def graph(box):
     license = memory.get("license")
     add(root, "license", ref(license) if re.match(r"https?://", str(license)) else license)
     add(root, "madeBy", memory.get("madeBy"))
-    add(root, "formatVersion", max([v for v in versions if isinstance(v, int)], default=None))
+    add(root, "formatVersion", box.format_version())
     add(root, "contentDigest", box.digest())
 
     words = []
