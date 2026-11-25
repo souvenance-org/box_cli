@@ -1,0 +1,203 @@
+"""A Box read from a .mem or an unpacked folder (box-fixtures/Format.md §10). The only module that touches files.
+
+Everything is kept as the JSON it came from: nothing here writes, so nothing can be lost.
+"""
+import hashlib
+import json
+import os
+import time
+import unicodedata
+import zipfile
+
+INDEX = {"memory.json", "relations.jsonl", "relation-labels.json", "stack.json", "film.json", "deck.json"}
+EXPORT = ("ro-crate-metadata.json", "ro-crate-preview.html")
+SIDECAR = ".meta.json"
+STUBS = (".place.json", ".record.json")
+# shortcut: the app's limits (Format.md §10 rule 1) are fixed here, add a flag when someone needs more
+MAX_BYTES = 2 << 30
+MAX_ENTRIES = 10_000
+MAX_ENTRY = 512 << 20
+
+
+class BoxError(Exception):
+    """The Box cannot be read (exit code 3)."""
+
+
+def limits(path, infos):
+    """Refuse a package the app refuses to unpack (Format.md §10 rule 1), before anything is inflated."""
+    if os.path.getsize(path) > MAX_BYTES or sum(i.file_size for i in infos) > MAX_BYTES:
+        raise BoxError(f"{path}: over 2 GiB")
+    if len(infos) > MAX_ENTRIES:
+        raise BoxError(f"{path}: more than {MAX_ENTRIES} entries")
+    for i in infos:
+        if i.file_size > MAX_ENTRY:
+            raise BoxError(f"{path}: {i.filename} is over 512 MiB")
+        if i.file_size > 1 << 20 and i.file_size > 100 * i.compress_size:
+            raise BoxError(f"{path}: {i.filename} expands more than 100 times")
+
+
+def entry_name(info):
+    """The entry's name read as UTF-8 also when the zip does not say so (Format.md §10); Python reads it as cp437."""
+    if not info.flag_bits & 0x800:
+        try:
+            info.filename = info.orig_filename.encode("cp437").decode("utf-8")
+        except UnicodeError:
+            pass
+    return info.filename
+
+
+def uid(value):
+    return str(value).upper()
+
+
+class Box:
+    def __init__(self, path):
+        self.path = path
+        self.prefix = ""          # the Box folder inside a .mem, with its slash
+        self.findings = []        # (rule, where, message) met while reading
+        self._zip = None
+        if os.path.isdir(path):
+            names = [os.path.relpath(os.path.join(d, f), path).replace(os.sep, "/")
+                     for d, _, fs in os.walk(path) for f in fs]
+        elif zipfile.is_zipfile(path):
+            self._zip = zipfile.ZipFile(path)
+            limits(path, self._zip.infolist())
+            self._entries = {entry_name(i): i for i in self._zip.infolist() if not i.is_dir()}
+            names = [n for n in self._entries if not n.startswith("__MACOSX/")]
+            if any(n.startswith("/") or ".." in n.split("/") for n in names):
+                raise BoxError(f"{path}: an entry points outside the Box")
+            tops = {n.split("/")[0] for n in names if "/" in n}
+            if len(tops) == 1 and all("/" in n for n in names):
+                self.prefix = tops.pop() + "/"
+                names = [n[len(self.prefix):] for n in names]
+        else:
+            raise BoxError(f"{path}: not a .mem or a Box folder")
+        # Hidden files (.DS_Store, a Mac's ._name) never were items.
+        self.names = sorted(n for n in names if not any(p.startswith(".") for p in n.split("/")))
+        self.root_name = self.prefix.rstrip("/") or os.path.basename(os.path.abspath(path))
+        if self._zip and not self.prefix:
+            self.root_name = os.path.splitext(self.root_name)[0]
+        self._load()
+
+    def read(self, name):
+        if self._zip:
+            return self._zip.read(self._entries[self.prefix + name])
+        with open(os.path.join(self.path, name), "rb") as f:
+            return f.read()
+
+    def modified(self, name):
+        """When the file last changed, as a POSIX time; a zip entry's local date as written."""
+        if self._zip:
+            return time.mktime(self._entries[self.prefix + name].date_time + (0, 0, -1))
+        return os.path.getmtime(os.path.join(self.path, name))
+
+    def _json(self, name, rule):
+        try:
+            return json.loads(self.read(name).decode("utf-8"))
+        except (ValueError, KeyError, OSError) as error:
+            self.findings.append((rule, name, f"not valid JSON: {error}"))
+
+    def _load(self):
+        names = set(self.names)
+        self.memory = self._json("memory.json", "E01") if "memory.json" in names else None
+        if not isinstance(self.memory, dict) or not {"id", "name"} <= self.memory.keys():
+            if not any(r == "E01" for r, _, _ in self.findings):
+                self.findings.append(("E01", "memory.json", "missing, or without id and name"))
+            self.memory = self.memory if isinstance(self.memory, dict) else {}
+
+        self.items, self.content = {}, []     # id → item; every content file, with or without a sidecar
+        for name in self.names:
+            base = name.rsplit("/", 1)[-1]
+            if base in INDEX or base in EXPORT or name.startswith("ro-crate-preview_files/"):
+                continue
+            if name.endswith(SIDECAR):
+                if name[:-len(SIDECAR)] not in names:
+                    self.findings.append(("E02", name, "a sidecar without its content file"))
+                continue
+            self.content.append(name)
+            if name + SIDECAR not in names:
+                self.findings.append(("W08", name, "a content file without a sidecar"))
+                continue
+            meta = self._json(name + SIDECAR, "E02")
+            if meta is None:
+                continue
+            if not isinstance(meta, dict) or not all(meta.get(k) for k in ("id", "type", "title")):
+                self.findings.append(("E02", name + SIDECAR, "no id, type or title"))
+                continue
+            if uid(meta["id"]) in self.items:
+                self.findings.append(("E03", name + SIDECAR, f"item id {meta['id']} is used twice"))
+                continue
+            self.items[uid(meta["id"])] = {"id": uid(meta["id"]), "path": name, "meta": meta}
+
+        self.relations = []
+        if "relations.jsonl" in names:
+            seen = set()
+            for number, line in enumerate(self.read("relations.jsonl").decode("utf-8", "replace").splitlines(), 1):
+                if not line.strip():
+                    continue
+                try:
+                    relation = json.loads(line)
+                    relation["id"], relation["from"]
+                except (ValueError, KeyError, TypeError):
+                    self.findings.append(("E04", f"relations.jsonl:{number}", "not a relation"))
+                    continue
+                if uid(relation["id"]) in seen:
+                    self.findings.append(("E03", f"relations.jsonl:{number}", f"relation id {relation['id']} is used twice"))
+                    continue
+                seen.add(uid(relation["id"]))
+                self.relations.append(relation)
+
+        rows = self._json("relation-labels.json", "E05") if "relation-labels.json" in names else []
+        self.rows = {uid(r["id"]): r for r in rows or [] if isinstance(r, dict) and "id" in r}
+        self.by_label = {r.get("label"): r for r in self.rows.values() if "value" in r}
+
+        # A class is what something "is a", either end of "is a kind of", or what a row joins (plan 6.1).
+        self.is_a, self.kind_of = {}, {}
+        for r in self.relations:
+            if r.get("to") and "instance_of" in types(r):
+                self.is_a.setdefault(uid(r["from"]), []).append(uid(r["to"]))
+            if r.get("to") and "subclass_of" in types(r):
+                self.kind_of.setdefault(uid(r["from"]), []).append(uid(r["to"]))
+        named = {uid(r[k]) for r in self.rows.values() for k in ("domain", "range") if r.get(k)}
+        self.classes = ({c for cs in self.is_a.values() for c in cs} | set(self.kind_of)
+                        | {c for cs in self.kind_of.values() for c in cs} | named) & set(self.items)
+
+    def classes_of(self, item):
+        """Every class the item is one of: what it "is a", and all those are a kind of (as Ontology.misfits)."""
+        seen, todo = set(), list(self.is_a.get(item, []))
+        while todo:
+            found = todo.pop()
+            if found not in seen:
+                seen.add(found)
+                todo += self.kind_of.get(found, [])
+        return seen
+
+    def row_of(self, relation):
+        return self.rows.get(uid(relation.get("relation") or ""))
+
+    def digest(self):
+        """The content digest of plan 6.5, the same for a .mem and its unpacked folder."""
+        lines = []
+        for name in self.names:
+            if name in EXPORT or name.startswith("ro-crate-preview_files/"):
+                continue
+            path = unicodedata.normalize("NFC", name)
+            lines.append((path.encode("utf-8"), hashlib.sha256(self.read(name)).hexdigest()))
+        joined = b"".join(h.encode() + b"  " + p + b"\n" for p, h in sorted(lines))
+        return "sha256:" + hashlib.sha256(joined).hexdigest()
+
+    def export_state(self):
+        """missing, current, stale, or unknown when the export carries no digest."""
+        if EXPORT[0] not in self.names:
+            return "missing"
+        try:
+            graph = json.loads(self.read(EXPORT[0]))["@graph"]
+            stated = next(e for e in graph if e.get("@id") == "./").get("contentDigest")
+        except (ValueError, KeyError, TypeError, StopIteration):
+            return "stale"
+        return "unknown" if stated is None else "current" if stated == self.digest() else "stale"
+
+
+def types(relation):
+    found = relation.get("types") or relation.get("type") or []
+    return [found] if isinstance(found, str) else list(found)

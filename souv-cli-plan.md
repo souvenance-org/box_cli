@@ -1,0 +1,530 @@
+# `souv`: a command-line tool for Souvenance Boxes
+
+Plan for Claude Code. Draft 1, 2026-11-25.
+
+Read with `vocabulary.md` (the terms) and `context.jsonld` (the JSON-LD context). Start from the box-maker
+skill: `scripts/build_box.py` writes the format, `reference/spec.md` describes the spec it builds from, and
+`sample/Box maker sample.mem` is the first fixture.
+
+## Status, 2026-11-25
+
+Built in `souv/` (run from the repository: `python3 -m souv …`, tests `python3 -m unittest discover tests`):
+the reader, `info`, `ls`, `validate`, `export` to JSON-LD and HTML, `unpack`, `pack` and `show`. Not built: `path`,
+`diff`, `build`, `spec`, the writer, the vocabulary definitions block, the search box.
+
+Where the code departs from the text below, the code and `box-fixtures/Format.md` are right:
+
+- Five repositories are cloned next to each other: `Souvenance` (the app), `Website`, `souv`, `box-maker` and
+  `box-fixtures`. The tests read `../box-maker/sample` and `../box-fixtures/mem` and fail when those are missing.
+  This answers Q9. box-maker keeps `build_box.py`: `souv build` and `souv spec` (M6) are dropped.
+- Q1 is answered by `../box-fixtures/Format.md` and `../box-fixtures/mem/`.
+- Q2: the app unpacked unknown files as items. It now skips the two export files (`MemoryPackage.exportNames`).
+- 6.5: hidden files (a name or folder starting with `.`) are not part of the digest, as they are not part of a Box.
+- 6.3: a word row with a `parent` row is `rdfs:subPropertyOf` that row. Item types the vocabulary does not
+  list (`pdf`, `voice_memo`, `sketch`, `sheet`, `file`) are `Thing`.
+- 6.3: the vocabulary definitions are not in the graph yet; the 56 entities of the sample do not count them.
+- 4.4: the timeline shows events by start date and items whose date the person chose (`dateChosen`).
+- Q4: Python. Q7: `souv`. Q5: `souv`'s own code is MIT; a license for a Box's content is still open.
+- M1: `unpack` extracts the Box folder as it is in the zip (skipping `__MACOSX/` and `._` entries, with the
+  limits of `Format.md` §10 rule 1); it does not merge like the app. `pack` gives each entry its file's
+  modified time; it puts a fresh export in the zip and leaves the folder as it is (4.1: never write to the
+  input), and refuses what `unpack` would refuse. M1 is done when unpack then pack keeps every byte of every file of every `.mem` fixture, and
+  `souv` reads each package as `../box-fixtures/expected/mem.json` records.
+
+## 0. How to use this plan
+
+- Sections 1–2 say what is decided. Do not reopen those without asking Bas.
+- Anything marked **assumed** is my choice, not Bas's. Anything marked **to confirm** is unknown: stop and
+  ask, do not guess.
+- Work one milestone at a time (section 7). A milestone is done when its tests pass on every fixture.
+- Never invent a field of the Box format. What is known comes from box-maker's output (section 6.1). Boxes
+  made in the app may hold more. Unknown fields must survive a read and a write untouched.
+- A change to a vocabulary term changes `vocabulary.md`, `context.jsonld` and the tests together.
+
+## 1. Goal and scope
+
+**Goal.** Make a Box usable without Souvenance, on Mac and Linux:
+
+1. a terminal tool to inspect, check, unpack, pack and compare Boxes;
+2. an export that puts two files inside the Box, so anyone can read it: `ro-crate-metadata.json` (JSON-LD,
+   for tools) and `ro-crate-preview.html` (for people, in any browser).
+
+**Not in scope for version 1:** importing changes back from JSON-LD, a graph view in the HTML, Obsidian or
+SQLite export, Windows packaging, editing a Box from the terminal.
+
+## 2. Decisions
+
+| # | Decision | Status |
+|---|---|---|
+| D1 | The export is an RO-Crate: `ro-crate-metadata.json` plus `ro-crate-preview.html`, in the Box folder next to `memory.json`. | Decided |
+| D2 | The reader unzips the `.mem` to view the HTML. No single-file or hosted variant. | Decided |
+| D3 | Every relation is exported twice: as a plain triple, and as a `Relation` node with id, date, note and properties. | Decided |
+| D4 | Souvenance regenerates both files itself on export. The CLI is the second implementation. | Decided |
+| D5 | The CLI exports any Box, including Boxes made in the app. | Decided |
+| D6 | The format's own terms live under one namespace, `https://w3id.org/souvenance/ns#`. | Decided, not registered yet |
+| D7 | Target RO-Crate 1.3 (newest release on 2026-11-25). | Assumed |
+| D8 | Python 3.9+, standard library only at runtime. Reasons: `build_box.py` already is, it runs in Claude's sandbox without network, and Mac and most Linux systems have it. | Assumed, see Q4 |
+| D9 | The command is `souv`. `box` is already the name of Box.com's CLI. | Assumed |
+| D10 | Ids are `urn:uuid:` plus the Box's own id in lower case. Custom words and properties are JSON-LD keys by that IRI, not by label. | Assumed, see Q8 |
+| D11 | The Box's own files stay the source of truth. The export is derived and may be deleted and regenerated at any time. | Assumed |
+| D12 | The app's export and the CLI's export must be equal after JSON parsing, not byte for byte. | Assumed |
+
+## 3. Use cases
+
+Each has an acceptance test.
+
+**UC1. A teacher without an Apple device reads a Box.**
+She unzips the `.mem` and opens `ro-crate-preview.html`. She reads the guide and lessons, opens an item, and
+follows its relations in both directions.
+*Accept:* works from `file://` with no network and with JavaScript off; images show; every relation is a link.
+
+**UC2. A researcher loads a Box into linked-data tools or deposits it.**
+He opens `ro-crate-metadata.json` in an RDF tool, or uploads the unpacked folder to a repository.
+*Accept:* the file parses with a JSON-LD processor; an RO-Crate validator reports no errors; every item,
+relation, word and property of the Box is in the graph.
+
+**UC3. An author's pipeline builds, checks and exports.**
+Claude with box-maker, or a script: `souv build … && souv validate … && souv export …`.
+*Accept:* exit codes alone decide success; no prompt ever waits for input.
+
+**UC4. An author inspects a Box in the terminal.**
+`souv info`, `souv ls`, `souv show`, `souv path`, piped to `jq` with `--json`.
+*Accept:* `--json` output is stable and documented; human output fits 80 columns.
+
+**UC5. A maintainer keeps a Box in git.**
+`souv unpack` to a folder, edit or review, `souv pack` back. `souv diff` shows what changed between two
+versions in terms of items and relations, not bytes.
+*Accept:* unpack then pack gives a Box that `souv diff` reports as identical to the original.
+
+**UC6. Bas checks the app's exporter against the CLI's.**
+He exports a Box from the app and runs the comparison tool against the CLI's output for the same Box.
+*Accept:* the tool lists differences by entity id and property, or reports "equal".
+
+**UC7. A site or CI job checks Boxes before publishing.**
+`souv validate --strict *.mem`.
+*Accept:* one line per finding with a rule id; exit 1 when any Box fails.
+
+**UC8. Someone receives a Box with no export inside, or a stale one.**
+`souv info` says so; `souv export --in-place` adds or refreshes it.
+*Accept:* running export twice gives the same files.
+
+## 4. Design
+
+### 4.1 Conventions
+
+- **Input.** Every command takes a Box as a `.mem` file or as an unpacked Box folder (the folder that holds
+  `memory.json`). In a `.mem`, that folder is the single top-level directory of the zip.
+- **Output.** Human text on stdout by default; `--json` for machine output; findings and errors on stderr.
+  No colour unless stdout is a terminal. Never write to the input unless told to.
+- **Exit codes.** `0` success. `1` findings: validation errors, or a difference in `diff`. `2` wrong usage or
+  an ambiguous item. `3` the Box cannot be read.
+- **Naming an item.** By id (full, or a unique prefix, any case) or by exact title (any case). If several
+  match, exit `2` and list them with ids.
+- **No network**, except `souv build` fetching images, as `build_box.py` does today.
+
+### 4.2 Commands
+
+| Command | Does |
+|---|---|
+| `souv info <box>` | Name, id, maker, export date, format version; counts per item type, relations, words, properties; whether the export is present and current. |
+| `souv ls <box> [--type T] [--class C]` | One line per item: short id, type, classes, title. |
+| `souv show <box> <item>` | The item's fields, property values with units, and its relations out and in, read with the word's label or inverse label. |
+| `souv path <box> <a> <b>` | The shortest chain of relations between two items, ignoring direction, printed in reading order. |
+| `souv validate <box>… [--strict]` | Checks the rules in 4.3. `--strict` turns warnings into failures. |
+| `souv export <box> (--in-place \| -o OUT \| --stdout jsonld\|html)` | Writes `ro-crate-metadata.json` and `ro-crate-preview.html`. One of the three targets is required. |
+| `souv unpack <box.mem> <dir>` | Extracts the Box folder. |
+| `souv pack <dir> [-o OUT.mem] [--no-export]` | Zips a Box folder as box-maker does: under `<name>/`, images stored, the rest deflated. Refreshes the export first unless `--no-export`. |
+| `souv diff <a> <b>` | Items, relations, words and properties added, removed or changed, matched by id. Ignores the export files and `exportedAt`. |
+| `souv build <spec.json>… -o <dir>` | The existing `build_box.py`, moved in unchanged in behaviour. |
+| `souv spec <box>` | Later: writes a box-maker spec from a Box, so it can be edited and rebuilt. |
+
+`export --in-place` on a `.mem` writes a new zip beside it and renames it over the original only when
+complete. Existing entries are copied as they are, in their order, with their compression. Old export files
+are replaced.
+
+### 4.3 Validation rules
+
+Errors (exit 1):
+
+| Id | Rule |
+|---|---|
+| E01 | `memory.json` is missing or is not valid JSON with `id` and `name`. |
+| E02 | A sidecar has no content file, or its JSON is invalid, or it has no `id`, `type` or `title`. |
+| E03 | Two items, or two relations, share an id. |
+| E04 | A relation's `from` or `to` is not an item of the Box. |
+| E05 | A relation names a `relation` row that is not in `relation-labels.json`. |
+| E06 | A row's `domain` or `range` is neither an item nor, for a property's domain, a relation word. |
+| E07 | An item's `picture` does not point to an image item. |
+
+Warnings (exit 1 only with `--strict`):
+
+| Id | Rule |
+|---|---|
+| W01 | A relation's ends are outside its word's domain or range, following "is a kind of". box-maker leaves such loose ends on purpose as exercises, so this is not an error. |
+| W02 | A member of a class lacks a required property. |
+| W03 | A property value does not fit its `valueType`. |
+| W04 | A property name on an item or relation has no row. |
+| W05 | The export is missing, or its `contentDigest` does not match the Box. |
+| W06 | An item type, relation type or `schemaVersion` this tool does not know. |
+| W07 | "Is a kind of" forms a cycle. |
+| W08 | A content file has no sidecar. |
+
+### 4.4 The HTML preview
+
+One self-contained file. No external requests, no web fonts, no CDN. Styles and any script are inline.
+
+Content, in this order:
+
+1. **Header:** Box name, maker, export date, counts.
+2. **Guide:** the "Start here" note and the lessons, in order, rendered from RTF or Markdown. Until the app
+   says how it marks them (Q6), take RTF notes: the one with five stars first, then titles starting with a
+   number, in number order.
+3. **Model:** the classes as a tree; the relation words with label, inverse, domain and range; the value
+   properties with type, unit and required.
+4. **Items:** grouped by class, then by type for items without a class. Each item has an anchor (its id) and
+   shows: title, classes, picture, note, the body of a note, a property table with units, relations out and
+   in as links (with the relation's own note and property values), its sources, and a link to its file.
+5. **Tables:** each CSV item as an HTML table.
+6. **Timeline:** items in date order, using event start dates and item dates.
+7. **Places:** name and coordinates, with a link to a public map.
+
+Rules:
+
+- Everything must work with JavaScript off. A script may add a search box that filters items. A graph view is
+  out of scope for version 1.
+- Images use relative paths into the Box folder and `loading="lazy"`.
+- A Box is untrusted input. Escape all text. Render Markdown with a small built-in renderer for headings,
+  paragraphs, lists, bold, italic, links and code; treat anything else, including raw HTML, as text. Allow
+  only `http`, `https` and `mailto` links. Add a Content-Security-Policy meta tag that forbids remote loads.
+- RTF: read the subset box-maker writes (title, lede, headings, bullets, bold, italic, `\uN` escapes). For
+  richer RTF from the app, fall back to plain text with paragraphs. Never fail on RTF.
+- Valid HTML5, semantic elements, readable when printed.
+- RO-Crate 1.3 no longer recommends copying the JSON-LD into the preview, so the preview does not embed it.
+
+## 5. Architecture
+
+### 5.1 Layers
+
+```
+cli            argparse, one function per command, exit codes, text and --json output
+  │
+features       validate · query (index, neighbours, path) · diff · export.jsonld · export.html
+  │
+model          Box, Item, Relation, RelationWord, ValueProperty  (plain dataclasses, no I/O)
+  │
+mem            reader (zip or folder → model) · writer (model → folder or zip) · digest
+```
+
+- `mem` is the only layer that touches files. `features` are pure functions from a model to data or bytes.
+  That keeps them testable and makes the exporters easy to compare with the app's.
+- Exporters take a `Box` and return bytes. They do not read the clock or the environment, so the same Box
+  always gives the same files.
+- Renderers (`render.markdown`, `render.rtf`) turn text into a small safe HTML subset and are used only by
+  `export.html`.
+
+### 5.2 Package layout
+
+```
+souv/
+  __main__.py        python -m souv
+  cli.py
+  model.py
+  mem/reader.py  mem/writer.py  mem/digest.py
+  validate.py  query.py  diff.py
+  export/jsonld.py  export/html.py  export/terms.py   (the vocabulary, from one table)
+  render/markdown.py  render/rtf.py  render/ics.py
+  build.py           (build_box.py, moved)
+tests/
+  fixtures/          *.mem, and expected/<name>.ro-crate-metadata.json
+  tools/compare_jsonld.py
+vocabulary/          vocabulary.md, context.jsonld
+```
+
+### 5.3 Rules for the code
+
+- **Lossless reading.** Each model object keeps the raw JSON it came from. The writer writes that raw JSON
+  back, changed only where the model was changed. Unknown fields, types and files pass through.
+- **Tolerant reading.** An unknown item type or relation type is data, not an error (W06).
+- **Safe unpacking.** Reject zip entries with absolute paths or `..`. Refuse archives over a size limit that
+  can be raised with a flag.
+- **Errors.** One line, naming the file and the reason. A traceback only with `--debug`.
+- **Tests.** `unittest`, so the suite runs without installing anything. Where network is available (CI),
+  also run a JSON-LD processor and an RO-Crate validator over the exported fixtures.
+- **Context collisions.** A test fails if any key of `context.jsonld` is also a key of the RO-Crate 1.3
+  context, because the later context would silently override the standard meaning. A copy of the RO-Crate
+  context is kept in `tests/` for this.
+- **Distribution.** `python -m souv`, a `souv` console script, and a single-file `souv.pyz` (zipapp) that
+  box-maker can carry. Homebrew and pipx later.
+
+### 5.4 Keeping the app and the CLI the same
+
+- `tests/fixtures/expected/` holds the agreed JSON-LD for each fixture Box. Both implementations test
+  against it.
+- `tools/compare_jsonld.py a.json b.json` compares two exports after parsing: entities matched by `@id`,
+  multi-valued properties compared as sets, order ignored.
+- The mapping in 6.3 is the specification. If the app and the CLI differ, fix the one that departs from 6.3,
+  or change 6.3 and both.
+
+## 6. Data model
+
+### 6.1 A Box on disk, as box-maker writes it
+
+A `.mem` is a zip with one top-level folder named after the Box.
+
+| File | Content |
+|---|---|
+| `memory.json` | `id`, `name`, `exportedAt`, optional `madeBy`. |
+| `<title>.<ext>` | An item's content. The extension follows the type: `.md` or `.rtf` (note), `.webloc` (link), `.vcf` (person), `.ics` (event), `.place.json` (place), `.record.json` (record), `.csv` (data), `.jpg` or `.png` (image). Place and record files hold only `{"id": …}`. |
+| `<title>.<ext>.meta.json` | The item's sidecar. Always: `schemaVersion` (3), `id`, `type`, `title`, `created`, `modified`, `sourceApp`, `tags`, `circle`, `actions`. Optional: `note`, `originalURL`, `stars`, `properties` (name → value), `picture` (`{"item": id}`), `place` (`lat`, `lng`, `radiusM`, `name`), `media` (`width`, `height`). |
+| `relations.jsonl` | One relation per line: `schemaVersion`, `id`, `from`, `to`, `type`, `types`, `emoji`, `created`. With a word of the Box: `relation` (row id), `label`, optional `inverse`. Optional: `note`, `properties`. |
+| `relation-labels.json` | A list of rows. A relation word: `id`, `emoji`, `label`, optional `inverse`, `domain`, `range`, `type`. A value property has `value` as well: `id`, `emoji`, `label`, `value`, optional `domain`, `unit`, `required`, `preset`. |
+
+Facts that follow from this:
+
+- Ids are upper-case UUIDs. box-maker derives them from the Box name and the spec key, so a rebuild updates
+  the same Box.
+- A class is an ordinary note. An item is a class when a relation of type `instance_of` points to it, when it
+  is at either end of a `subclass_of` relation, or when a row names it as domain or range.
+- A relation with a word of the Box has type `related` unless the row puts it on a built-in type. The word is
+  found through `relation`.
+- Property values are keyed by the property's label, not its id. One label is one row in the whole Box.
+- A property's domain is a class or a relation word.
+- Item types box-maker writes: `note`, `link`, `person`, `event`, `place`, `record`, `data`, `image`.
+  Relation types: `related`, `instance_of`, `subclass_of`, `cites`, `at_place`, `at_event`, `contains_person`,
+  `with_person`, `is_source_for`, `parent_of`.
+- **To confirm (Q1):** what else Boxes made in the app contain.
+
+### 6.2 In memory
+
+```
+Box            id, name, exported_at, made_by, root_name,
+               items{id→Item}, relations[Relation], words{id→RelationWord}, properties{id→ValueProperty},
+               other_files[path], raw
+Item           id, type, title, created, modified, note, url, tags, stars, picture_id,
+               values{label→value}, place(lat, lng, radius_m), media(width, height),
+               file (path in the Box folder), raw
+Relation       id, from_id, to_id, type, types, word_id, label, inverse, emoji, created, note,
+               values{label→value}, raw
+RelationWord   id, label, inverse, emoji, domain_id, range_id, builtin_type, raw
+ValueProperty  id, label, value_type, unit, required, preset, domain_id, emoji, raw
+```
+
+Derived, computed once per Box: the set of classes, each class's ancestors, each item's classes, relations
+by item in both directions, properties by label.
+
+### 6.3 The mapping to RO-Crate JSON-LD
+
+General form:
+
+- `@context` is an array: `"https://w3id.org/ro/crate/1.3/context"`, then the object from `context.jsonld`,
+  written out in the file so it reads offline.
+- The graph is flat: every entity is a direct member of `@graph`. A reference is always `{"@id": "…"}`.
+- A property with one value is written without an array.
+- Order in `@graph`: metadata descriptor, root, vocabulary definitions, words and properties, items,
+  coordinates, relations, files. Within a group, by `@id`. The comparison ignores order; the order is for
+  readable diffs.
+
+**Metadata descriptor**
+
+```json
+{"@id": "ro-crate-metadata.json", "@type": "CreativeWork",
+ "conformsTo": {"@id": "https://w3id.org/ro/crate/1.3"}, "about": {"@id": "./"}}
+```
+
+**Root: the Box**
+
+| Property | From |
+|---|---|
+| `@id` | `./` |
+| `@type` | `["Dataset", "Box"]` |
+| `identifier` | `urn:uuid:` + `memory.json` id |
+| `name` | `memory.json` name |
+| `description` | "A Souvenance Box with N items and M relations." |
+| `datePublished` | `exportedAt` |
+| `madeBy` | `madeBy`, when present |
+| `formatVersion` | highest `schemaVersion` in the Box |
+| `contentDigest` | see 6.5 |
+| `hasPart` | the File entities |
+
+The two export files are not listed in `hasPart`.
+
+**Item**
+
+| Property | From |
+|---|---|
+| `@id` | `urn:uuid:` + id |
+| `@type` | the schema.org type for `type` (see `vocabulary.md` section 4), then `rdfs:Class` if the item is a class, then the id of each class it is a member of |
+| `itemType` | `type`, as stored |
+| `name` | `title` |
+| `description` | `note`; for a class without a note, the first paragraph of its Markdown body |
+| `dateCreated`, `dateModified` | `created`, `modified` |
+| `keywords` | `tags` |
+| `url` | `originalURL`; for a link without one, the URL in the `.webloc` |
+| `stars` | `stars` |
+| `image` | `picture.item`, as a reference to the image item |
+| `width`, `height` | `media` |
+| `startDate`, `endDate` | `DTSTART`, `DTEND` of an event's `.ics`, as ISO 8601 |
+| `geo` | a reference to `{"@id": "#geo-<id>", "@type": "GeoCoordinates", "latitude", "longitude"}` |
+| `radius` | `place.radiusM` |
+| `rdfs:label` | `title`, for a class |
+| `urn:uuid:<property id>` | each property value, by the row with that label. Text as a string, numbers as numbers, yes/no as true/false, dates as ISO strings. |
+| `additionalProperty` | a value whose label has no row: `{"@type": "PropertyValue", "name", "value"}` |
+| one key per relation | see "Relation" below |
+
+Sidecar fields `circle`, `actions` and `sourceApp` are not exported.
+
+**Relation word and value property**
+
+| Property | From |
+|---|---|
+| `@id` | `urn:uuid:` + row id |
+| `@type` | `["rdf:Property", "RelationWord"]` or `["rdf:Property", "ValueProperty"]` |
+| `name`, `rdfs:label` | `label` |
+| `emoji` | `emoji`, when not empty |
+| `inverseLabel` | `inverse` |
+| `rdfs:domain`, `rdfs:range` | `domain`, `range`, as references |
+| `rdfs:subPropertyOf` | for a word: the built-in term for the row's `type`, or `related` |
+| `valueType`, `unitText`, `required`, `preset` | `value`, `unit`, `required`, `preset` |
+
+**Relation: always both (D3)**
+
+1. *The plain triple*, on the `from` item. The key is:
+
+   | Relation | Key | Value |
+   |---|---|---|
+   | type `instance_of` | `@type` | the class id, as a string |
+   | type `subclass_of` | `rdfs:subClassOf` | reference |
+   | type `cites` | `citation` | reference |
+   | has a `relation` row | `urn:uuid:<row id>` | reference |
+   | another built-in type | its term: `related`, `atPlace`, `atEvent`, `containsPerson`, `withPerson`, `isSourceFor`, `parentOf` | reference |
+   | an unknown type | `related` | reference |
+
+2. *The node*:
+
+   | Property | From |
+   |---|---|
+   | `@id` | `urn:uuid:` + relation id |
+   | `@type` | `Relation` |
+   | `from`, `to` | references to the two items |
+   | `word` | a reference to the full IRI of the key above: the word's `urn:uuid:`, the namespace term, `rdf:type`, `rdfs:subClassOf` or `schema:citation` written in full |
+   | `edgeType` | `types` as stored (one string, or a list) |
+   | `dateCreated` | `created` |
+   | `description` | `note` |
+   | `urn:uuid:<property id>` | each property value of the relation |
+
+A relation whose `from` is not in the Box gets only the node.
+
+**File**
+
+One per content file, except the `.place.json` and `.record.json` stubs, the sidecars and the three index
+files.
+
+```json
+{"@id": "Galileo%20Galilei.vcf", "@type": "File", "name": "Galileo Galilei.vcf",
+ "encodingFormat": "text/vcard", "about": {"@id": "urn:uuid:3bb1a3bb-a775-5103-a14d-d06699c3976e"}}
+```
+
+In the `@id`, a space becomes `%20`; letters outside ASCII stay as UTF-8.
+
+**Vocabulary definitions**
+
+RO-Crate asks that terms outside its context are defined in the crate. Include the definitions of the
+vocabulary's terms as a fixed block, generated from the same table as `context.jsonld`.
+
+**Example, from the sample Box**
+
+```json
+{"@id": "urn:uuid:3ae54573-ab55-5f16-8ac0-6aa6eb1d3182",
+ "@type": ["Thing", "urn:uuid:4cfc95f5-5330-5c65-ab41-7cda78e484e5"],
+ "itemType": "record", "name": "Jupiter", "stars": 5, "keywords": "sample",
+ "dateCreated": "2026-11-24T12:00:00Z", "dateModified": "2026-11-24T12:00:00Z",
+ "image": {"@id": "urn:uuid:ad70599b-a7d2-5d68-917e-5ec623d56c51"},
+ "citation": {"@id": "urn:uuid:cc9a758a-4c2f-57f6-8cd9-8162b7db57eb"},
+ "urn:uuid:3b1f2c7d-ceb4-5d3d-af8d-d1e4e290fcf6": 139820,
+ "urn:uuid:431c937c-b289-5681-abb1-2d84e5c58446": true,
+ "urn:uuid:4a2ebfdb-3363-517c-91b6-4992bf678a9f": 95}
+
+{"@id": "urn:uuid:e1bea35e-e0b1-5e74-8ac1-054afbb7eff1",
+ "@type": ["Event", "urn:uuid:3bf9b20d-605e-5b52-8ab1-b906719e16fd"],
+ "itemType": "event", "name": "Juno arrives at Jupiter", "startDate": "2016-07-05T03:53:00Z",
+ "urn:uuid:a0e991dd-3be8-53d9-969d-a41285de492b": {"@id": "urn:uuid:3ae54573-ab55-5f16-8ac0-6aa6eb1d3182"}}
+
+{"@id": "urn:uuid:b8b2ded6-1580-5b3d-9185-531a41da3c66", "@type": "Relation",
+ "from": {"@id": "urn:uuid:e1bea35e-e0b1-5e74-8ac1-054afbb7eff1"},
+ "word": {"@id": "urn:uuid:a0e991dd-3be8-53d9-969d-a41285de492b"},
+ "to": {"@id": "urn:uuid:3ae54573-ab55-5f16-8ac0-6aa6eb1d3182"},
+ "edgeType": "related", "dateCreated": "2026-11-24T12:00:00Z",
+ "urn:uuid:89d7c1e3-a992-555e-8faa-7744442c1832": 4200}
+
+{"@id": "urn:uuid:a0e991dd-3be8-53d9-969d-a41285de492b",
+ "@type": ["rdf:Property", "RelationWord"], "name": "visited", "rdfs:label": "visited",
+ "emoji": "🚀", "inverseLabel": "was visited by",
+ "rdfs:domain": {"@id": "urn:uuid:3bf9b20d-605e-5b52-8ab1-b906719e16fd"},
+ "rdfs:range": {"@id": "urn:uuid:e585e3cd-b29f-5259-a90f-989c27454038"},
+ "rdfs:subPropertyOf": {"@id": "https://w3id.org/souvenance/ns#related"}}
+```
+
+The first two show an item with its classes, property values and plain triples. The third is the relation
+node for "Juno arrives at Jupiter *visited* Jupiter", with its "Closest approach" of 4200 km. The fourth is
+the word. (The event is shortened here.)
+
+A trial run of this mapping on the sample Box gave 56 entities: 16 items, 17 relations, 8 words and
+properties, 12 files, 1 coordinate, the root and the descriptor. Every reference resolved inside the graph or
+to a standard or vocabulary term.
+
+### 6.4 What the export does not carry
+
+- Sidecar fields `circle`, `actions`, `sourceApp`.
+- The `emoji`, `label` and `inverse` copied onto each relation, when the word's row has them.
+- The fields of a `.vcf` beyond the title, and of an `.ics` beyond start and end.
+- Anything in a Box the tool does not know. It stays in the Box files and is not lost, only not exported.
+
+### 6.5 The content digest
+
+So a tool can tell that an export is out of date:
+
+1. Take every file in the Box folder except `ro-crate-metadata.json`, `ro-crate-preview.html` and anything
+   under `ro-crate-preview_files/`.
+2. For each, write a line: the SHA-256 of its bytes in hex, two spaces, its path relative to the Box folder
+   (UTF-8, NFC, `/` as separator), a newline.
+3. Sort the lines by path, as bytes.
+4. `contentDigest` is `sha256:` plus the SHA-256 of the joined lines in hex.
+
+The app may leave `contentDigest` out. Then the freshness of the export is unknown, and `souv info` says so.
+
+## 7. Milestones
+
+| # | Delivers | Done when |
+|---|---|---|
+| M0 | Fixtures and `FORMAT.md`: the sample Box, plus Boxes made in the app from Bas (Q1). Every field seen is written down. | Each fixture's files and fields are listed; unknowns are sent to Bas. |
+| M1 | `mem` reader and writer, the model, `info`, `ls`, `show`, `unpack`, `pack`. | Unpack then pack keeps every byte of every Box file, for every fixture. |
+| M2 | `validate`. | The sample Box gives exactly two findings: W01 for its deliberate loose end ("Galileo Galilei orbits Earth") and W05 because it has no export yet. A broken fixture per rule triggers that rule. |
+| M3 | `export` to JSON-LD, the vocabulary block, the digest, `compare_jsonld.py`, expected files. | The sample Box gives the 56 entities of 6.3. In CI the output passes a JSON-LD processor and an RO-Crate validator. |
+| M4 | `export` to HTML, with the Markdown, RTF and ICS readers. | UC1 passes by hand on the sample Box and one app-made Box; the HTML validates; a hostile Box (script in a title, `javascript:` link) renders as text. |
+| M5 | `path`, `diff`. | UC4 and UC5 pass. |
+| M6 | `build` (box-maker's script moved in), `spec`. | box-maker's sample spec builds the same Box as today; `spec` then `build` gives a Box `diff` calls identical. |
+
+After version 1, in this order: import from JSON-LD, a graph view in the preview, Obsidian export, SQLite
+export.
+
+## 8. Questions for Bas, most important first
+
+1. **App-made Boxes.** Which item types, relation types and sidecar fields does the app write beyond the ones
+   in 6.1? Two or three real Boxes as fixtures would answer most of it (Apollo, and one using every kind of
+   item). M0 waits on this.
+2. **Unknown files.** Does Souvenance keep, drop or choke on files it does not know when it opens a `.mem`?
+   D1 depends on "ignores them".
+3. **Zip layout.** RO-Crate 1.3 expects `ro-crate-metadata.json` at the root of a zip. A `.mem` has one
+   folder inside, so the unpacked folder is an RO-Crate and the `.mem` itself is not. Options: accept that;
+   or add `souv export --crate OUT.zip` for repositories; or change the `.mem` layout in the app.
+4. **Language.** Python is assumed (D8). If the app's format code is Swift and free of UI, one shared Swift
+   package would remove the second implementation, at the cost of a heavier install on Linux.
+5. **License.** RO-Crate expects a license on the root, and a repository will ask for one. A Box has none.
+   An optional `license` in `memory.json` would solve it.
+6. **Meanings.** `with_person`; the direction of `is_source_for`; `circle`; `actions`; when `types` holds
+   more than one type; how the app marks the "Start here" note and the lessons.
+7. **Name.** `souv` (D9), or something else.
+8. **Readable keys.** D10 writes a custom property as `"urn:uuid:…": 139820`. It is always valid and needs no
+   rules. The alternative is `"Diameter": 139820` with the label mapped in a per-Box context, which reads
+   better but needs shared rules for labels that clash, repeat or contain odd characters.
+9. **Where the code lives.** A new repository is assumed, with box-maker's script moved in at M6.

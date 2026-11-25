@@ -1,0 +1,225 @@
+"""souv: read, check, export, unpack and pack a Souvenance Box. Exit 0 fine, 1 findings, 2 usage, 3 the Box cannot be read."""
+import argparse
+import collections
+import json
+import os
+import sys
+import time
+import zipfile
+
+from . import html, jsonld, validate
+from .box import EXPORT, Box, BoxError, entry_name, limits, uid
+
+IMAGES = (".jpg", ".jpeg", ".png", ".heic", ".gif", ".webp")
+
+
+def info(args):
+    box = Box(args.box)
+    words = sum("value" not in r for r in box.rows.values())
+    data = {"name": box.memory.get("name"), "id": box.memory.get("id"), "madeBy": box.memory.get("madeBy"),
+            "exportedAt": box.memory.get("exportedAt"),
+            "items": dict(sorted(collections.Counter(i["meta"]["type"] for i in box.items.values()).items())),
+            "relations": len(box.relations), "words": words, "properties": len(box.rows) - words,
+            "export": box.export_state()}
+    if args.json:
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+    else:
+        for key, value in data.items():
+            if isinstance(value, dict):
+                value = ", ".join(f"{n} {k}" for k, n in value.items())
+            if value is not None:
+                print(f"{key + ':':12}{value}")
+    return 0
+
+
+def item(box, name):
+    """The one item named by its id, a unique id prefix, or its exact title, in any case (plan 4.1)."""
+    if uid(name) in box.items:
+        return uid(name)
+    found = sorted(i for i, it in box.items.items()
+                   if i.startswith(uid(name)) or it["meta"]["title"].casefold() == name.casefold())
+    if len(found) != 1:
+        raise LookupError(f'"{name}" names {"no item" if not found else "several items"}'
+                          + "".join(f'\n  {i}  {box.items[i]["meta"]["title"]}' for i in found))
+    return found[0]
+
+
+def ls(args):
+    box = Box(args.box)
+    kind = args.cls and item(box, args.cls)
+    rows = [{"id": i["id"], "type": i["meta"]["type"], "title": i["meta"]["title"],
+             "classes": sorted(box.items[c]["meta"]["title"] for c in box.is_a.get(i["id"], []) if c in box.items)}
+            for i in sorted(box.items.values(), key=lambda i: i["meta"]["title"].casefold())
+            if args.type in (None, i["meta"]["type"]) and (not kind or kind in box.classes_of(i["id"]))]
+    if args.json:
+        print(json.dumps(rows, ensure_ascii=False, indent=2))
+    else:
+        for r in rows:
+            print(f'{r["id"][:8]}  {r["type"]:8} {r["title"]}' + (f'  ({", ".join(r["classes"])})' if r["classes"] else ""))
+    return 0
+
+
+def show(args):
+    box = Box(args.box)
+    i = item(box, args.item)
+    meta, title = box.items[i]["meta"], lambda j: box.items[j]["meta"]["title"] if j in box.items else j
+    relations = []
+    for r in box.relations:
+        ends = uid(r["from"]), uid(r.get("to") or "")     # a reaction has no to
+        for backwards in (False, True):
+            if ends[backwards] == i:
+                other = ends[not backwards] or None
+                relations.append({"id": r["id"], "reads": html.reading(box, r, backwards), "other": other,
+                                  "title": other and title(other), "note": r.get("note"),
+                                  "properties": r.get("properties")})
+    data = {"id": i, "type": meta["type"], "title": meta["title"], "path": box.items[i]["path"],
+            "classes": sorted(title(c) for c in box.is_a.get(i, [])),
+            "fields": {k: v for k, v in meta.items() if k not in ("id", "type", "title", "properties")},
+            "properties": {n: {"value": v, "unit": (box.by_label.get(n) or {}).get("unit")}
+                           for n, v in (meta.get("properties") or {}).items()},
+            "relations": relations}
+    if args.json:
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+        return 0
+    line = lambda key, value: print(f"{key + ':':{max(12, len(key) + 2)}}{value}")
+    unit = lambda name, value: f"{value} {box.by_label[name]['unit']}" if box.by_label.get(name, {}).get("unit") else value
+    print(data["title"])
+    for key in ("id", "type", "path"):
+        line(key, data[key])
+    if data["classes"]:
+        line("is a", ", ".join(data["classes"]))
+    for key, value in data["fields"].items():
+        line(key, value if isinstance(value, str) else json.dumps(value, ensure_ascii=False))
+    for name, p in data["properties"].items():
+        line(name, unit(name, p["value"]))
+    for r in relations:
+        extra = "".join(f"; {n}: {unit(n, v)}" for n, v in (r["properties"] or {}).items())
+        print(f'  {r["reads"]} {r["title"] or ""}' + (f'  ({r["note"]}{extra})' if r["note"] else f"  ({extra[2:]})" if extra else ""))
+    return 0
+
+
+def check(args):
+    failed, report = False, []
+    for path in args.box:
+        try:
+            found = validate.findings(Box(path))
+        except BoxError as error:
+            found = [("E01", "", str(error))]
+        for rule, where, message in found:
+            report.append({"box": path, "rule": rule, "where": where, "message": message})
+            if not args.json:
+                print(f"{path}: {rule} {where}: {message}", file=sys.stderr)
+        failed = failed or any(rule.startswith("E") or args.strict for rule, _, _ in found)
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 1 if failed else 0
+
+
+def export(args):
+    box = Box(args.box)
+    if args.stdout:
+        sys.stdout.buffer.write(jsonld.export(box) if args.stdout == "jsonld" else html.export(box))
+        return 0
+    made = dict(zip(EXPORT, (jsonld.export(box), html.export(box))))
+    if args.in_place and os.path.isfile(args.box):
+        # A new zip beside the old one, renamed over it only when complete; entries keep their order and compression.
+        partial = args.box + ".partial"
+        with zipfile.ZipFile(args.box) as old, zipfile.ZipFile(partial, "w") as new:
+            for entry in old.infolist():
+                if entry_name(entry) not in [box.prefix + name for name in EXPORT]:
+                    new.writestr(entry, old.read(entry))
+            for name, data in made.items():
+                # A fixed date, so exporting twice gives the same file.
+                new.writestr(zipfile.ZipInfo(box.prefix + name, (1980, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
+        os.replace(partial, args.box)
+    else:
+        folder = args.box if args.in_place else args.out
+        os.makedirs(folder, exist_ok=True)
+        for name, data in made.items():
+            with open(os.path.join(folder, name), "wb") as f:
+                f.write(data)
+    return 0
+
+
+def unpack(args):
+    if not os.path.isfile(args.box):
+        raise BoxError(f"{args.box}: not a .mem")
+    box = Box(args.box)
+    target = os.path.join(args.dir, box.root_name)
+    os.makedirs(target)       # never writes into a folder that is already there
+    for name in box.names:
+        path = os.path.join(target, *name.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(box.read(name))
+        os.utime(path, (box.modified(name),) * 2)
+    print(target)
+    return 0
+
+
+def pack(args):
+    if not os.path.isdir(args.box):
+        raise BoxError(f"{args.box}: not a Box folder")
+    box = Box(args.box)
+    out = args.out or os.path.normpath(args.box) + ".mem"
+    made = {} if args.no_export else dict(zip(EXPORT, (jsonld.export(box), html.export(box))))
+    partial = out + ".partial"
+    try:
+        with zipfile.ZipFile(partial, "w") as z:
+            for name in box.names:
+                if name not in made:
+                    when = max(time.localtime(box.modified(name))[:6], (1980, 1, 1, 0, 0, 0))
+                    # As build_box.py: an image does not deflate, stored it unpacks without inflating.
+                    method = zipfile.ZIP_STORED if name.lower().endswith(IMAGES) else zipfile.ZIP_DEFLATED
+                    z.writestr(zipfile.ZipInfo(f"{box.root_name}/{name}", when), box.read(name), method)
+            for name, data in made.items():
+                z.writestr(zipfile.ZipInfo(f"{box.root_name}/{name}", (1980, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
+        with zipfile.ZipFile(partial) as z:
+            limits(partial, z.infolist())     # what is sent can be opened (Format.md §10)
+    except BaseException:
+        if os.path.exists(partial):
+            os.remove(partial)
+        raise
+    os.replace(partial, out)
+    print(out)
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="souv", description="Read, check and export a Souvenance Box (.mem or folder).")
+    commands = parser.add_subparsers(dest="command", required=True)
+    p = commands.add_parser("info", help="what a Box holds, and whether its export is current")
+    p.add_argument("box"), p.add_argument("--json", action="store_true"), p.set_defaults(run=info)
+    p = commands.add_parser("ls", help="one line per item")
+    p.add_argument("box"), p.add_argument("--type"), p.add_argument("--class", dest="cls", metavar="CLASS")
+    p.add_argument("--json", action="store_true"), p.set_defaults(run=ls)
+    p = commands.add_parser("show", help="an item's fields, properties and relations")
+    p.add_argument("box"), p.add_argument("item", help="its id, a unique id prefix, or its title")
+    p.add_argument("--json", action="store_true"), p.set_defaults(run=show)
+    p = commands.add_parser("validate", help="check Boxes; findings on stderr, exit 1 on errors")
+    p.add_argument("box", nargs="+"), p.add_argument("--strict", action="store_true", help="warnings fail too")
+    p.add_argument("--json", action="store_true"), p.set_defaults(run=check)
+    p = commands.add_parser("export", help="write ro-crate-metadata.json and ro-crate-preview.html")
+    p.add_argument("box"), p.set_defaults(run=export)
+    target = p.add_mutually_exclusive_group(required=True)
+    target.add_argument("--in-place", action="store_true", help="into the Box itself")
+    target.add_argument("-o", "--out", metavar="DIR")
+    target.add_argument("--stdout", choices=["jsonld", "html"])
+    p = commands.add_parser("unpack", help="extract the Box folder of a .mem into DIR")
+    p.add_argument("box"), p.add_argument("dir"), p.set_defaults(run=unpack)
+    p = commands.add_parser("pack", help="zip a Box folder as a .mem, with a fresh export")
+    p.add_argument("box"), p.add_argument("-o", "--out", metavar="OUT.mem")
+    p.add_argument("--no-export", action="store_true", help="leave the export as it is in the folder")
+    p.set_defaults(run=pack)
+    args = parser.parse_args(argv)
+    try:
+        return args.run(args)
+    except LookupError as error:
+        print(f"souv: {error.args[0]}", file=sys.stderr)
+        return 2
+    except BoxError as error:
+        print(f"souv: {error}", file=sys.stderr)
+        return 3
+    except (OSError, zipfile.BadZipFile) as error:
+        print(f"souv: {error}", file=sys.stderr)
+        return 3

@@ -1,0 +1,19 @@
+# souv
+
+A command-line tool for Souvenance Boxes (`.mem`). Python 3.9+, standard library only.
+
+    souv info <box>                 what a Box holds, and whether its export is current
+    souv ls <box> [--type T] [--class C]   one line per item
+    souv show <box> <item>          an item's fields, properties and relations; by id, id prefix or title
+    souv validate <box>… [--strict] check Boxes; exit 1 on errors (with --strict, on warnings too)
+    souv export <box> --in-place    add ro-crate-metadata.json and ro-crate-preview.html to the Box
+    souv unpack <box.mem> <dir>     extract the Box folder into dir
+    souv pack <folder> [-o OUT.mem] [--no-export]   zip a Box folder, with a fresh export inside
+
+A Box is a `.mem` file or an unpacked Box folder. Add `--json` to `info`, `ls`, `show` and `validate` for machine output.
+
+Without installing: `python3 -m souv …` from this folder. Tests: `python3 -m unittest discover tests`.
+
+The plan is `souv-cli-plan.md`, the terms `vocabulary.md` and `context.jsonld`.
+
+MIT, see `LICENSE`.

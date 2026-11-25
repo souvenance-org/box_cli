@@ -1,0 +1,36 @@
+{
+  "@context": {
+    "Box": "https://w3id.org/souvenance/ns#Box",
+    "Relation": "https://w3id.org/souvenance/ns#Relation",
+    "RelationWord": "https://w3id.org/souvenance/ns#RelationWord",
+    "ValueProperty": "https://w3id.org/souvenance/ns#ValueProperty",
+
+    "from": "http://www.w3.org/1999/02/22-rdf-syntax-ns#subject",
+    "word": "http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate",
+    "to": "http://www.w3.org/1999/02/22-rdf-syntax-ns#object",
+
+    "madeBy": "https://w3id.org/souvenance/ns#madeBy",
+    "formatVersion": "https://w3id.org/souvenance/ns#formatVersion",
+    "contentDigest": "https://w3id.org/souvenance/ns#contentDigest",
+
+    "itemType": "https://w3id.org/souvenance/ns#itemType",
+    "stars": "https://w3id.org/souvenance/ns#stars",
+    "radius": "https://w3id.org/souvenance/ns#radius",
+
+    "edgeType": "https://w3id.org/souvenance/ns#edgeType",
+
+    "inverseLabel": "https://w3id.org/souvenance/ns#inverseLabel",
+    "emoji": "https://w3id.org/souvenance/ns#emoji",
+    "valueType": "https://w3id.org/souvenance/ns#valueType",
+    "required": "https://w3id.org/souvenance/ns#required",
+    "preset": "https://w3id.org/souvenance/ns#preset",
+
+    "related": "https://w3id.org/souvenance/ns#related",
+    "atPlace": "https://w3id.org/souvenance/ns#atPlace",
+    "atEvent": "https://w3id.org/souvenance/ns#atEvent",
+    "containsPerson": "https://w3id.org/souvenance/ns#containsPerson",
+    "withPerson": "https://w3id.org/souvenance/ns#withPerson",
+    "isSourceFor": "https://w3id.org/souvenance/ns#isSourceFor",
+    "parentOf": "https://w3id.org/souvenance/ns#parentOf"
+  }
+}

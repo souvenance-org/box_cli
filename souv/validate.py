@@ -1,0 +1,98 @@
+"""The rules of plan 4.3. Errors are E.., warnings W..; a finding is (rule, where, message)."""
+import datetime
+
+from .box import types, uid
+
+ITEM_TYPES = {"note", "link", "image", "voice_memo", "person", "event", "place", "data", "pdf", "sketch",
+              "sheet", "record", "file"}
+RELATION_TYPES = {"contains_person", "at_place", "at_event", "is_source_for", "related", "reacted_with",
+                  "with_person", "parent_of", "instance_of", "subclass_of", "cites"}
+SCHEMA_VERSION = 3
+
+
+def fits(value, kind):
+    """As PropertyValue.reads(as:) in BoxesCore; an unknown kind reads as text."""
+    number = isinstance(value, (int, float)) and not isinstance(value, bool)
+    if kind == "yes_no":
+        return isinstance(value, bool)
+    if kind == "integer":
+        return number and float(value).is_integer()
+    if kind == "number":
+        return number
+    if kind == "date":
+        try:
+            datetime.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            return isinstance(value, str)
+        except ValueError:
+            return False
+    return isinstance(value, str)
+
+
+def findings(box):
+    out = list(box.findings)
+    title = lambda i: box.items[i]["meta"]["title"] if i in box.items else i
+
+    def values(where, properties, domains):
+        for name, value in (properties or {}).items():
+            row = box.by_label.get(name)
+            if row is None:
+                out.append(("W04", where, f'property "{name}" has no row'))
+            elif not fits(value, row.get("value")):
+                out.append(("W03", where, f'"{name}" is {value!r}, not a {row.get("value")}'))
+        for row in box.by_label.values():
+            if row.get("required") and not row.get("hidden") and uid(row.get("domain") or "") in domains \
+                    and row["label"] not in (properties or {}):
+                out.append(("W02", where, f'lacks the required "{row["label"]}"'))
+
+    for item in box.items.values():
+        meta = item["meta"]
+        if meta["type"] not in ITEM_TYPES:
+            out.append(("W06", item["path"], f'unknown item type "{meta["type"]}"'))
+        if isinstance(meta.get("schemaVersion"), int) and meta["schemaVersion"] > SCHEMA_VERSION:
+            out.append(("W06", item["path"], f'schemaVersion {meta["schemaVersion"]} is newer than this tool'))
+        picture = uid((meta.get("picture") or {}).get("item") or "")
+        if picture and box.items.get(picture, {}).get("meta", {}).get("type") != "image":
+            out.append(("E07", item["path"], "its picture is not an image item of the Box"))
+        values(item["path"], meta.get("properties"), box.classes_of(item["id"]))
+
+    for relation in box.relations:
+        where = f'relation {relation["id"]}'
+        ends = [uid(relation.get(k) or "") for k in ("from", "to")]
+        for end in ends:
+            if end not in box.items:
+                out.append(("E04", where, f"{end or 'an end'} is not an item of the Box"))
+        for kind in types(relation):
+            if kind not in RELATION_TYPES:
+                out.append(("W06", where, f'unknown relation type "{kind}"'))
+        row = box.row_of(relation)
+        if relation.get("relation") and row is None:
+            out.append(("E05", where, f'its word {relation["relation"]} is not in relation-labels.json'))
+        if row and all(e in box.items for e in ends):
+            for end, wanted in zip(ends, (uid(row.get("domain") or ""), uid(row.get("range") or ""))):
+                # A row whose class is no longer in the Box asks nothing (Ontology.misfits).
+                if wanted in box.items and wanted not in box.classes_of(end):
+                    out.append(("W01", where, f'"{title(ends[0])} {row.get("label")} {title(ends[1])}": '
+                                              f'{title(end)} is not a {title(wanted)}'))
+        values(where, relation.get("properties"), {uid(relation.get("relation") or "")})
+
+    for row in box.rows.values():
+        for key in ("domain", "range"):
+            target = uid(row.get(key) or "")
+            if target and target not in box.items and not (key == "domain" and "value" in row and target in box.rows):
+                out.append(("E06", f'row "{row.get("label")}"', f"its {key} {target} is not in the Box"))
+
+    for start in sorted(box.kind_of):
+        seen, todo = set(), list(box.kind_of[start])
+        while todo:
+            found = todo.pop()
+            if found == start:
+                out.append(("W07", box.items.get(start, {}).get("path", start), '"is a kind of" comes back to itself'))
+                break
+            if found not in seen:
+                seen.add(found)
+                todo += box.kind_of.get(found, [])
+
+    state = box.export_state()
+    if state in ("missing", "stale"):
+        out.append(("W05", "ro-crate-metadata.json", f"the export is {state}"))
+    return out

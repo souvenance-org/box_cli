@@ -1,0 +1,134 @@
+# Souvenance vocabulary
+
+First draft, 2026-11-25. Not published yet.
+
+This is the list of terms the Souvenance Box format adds to existing vocabularies when a Box is exported as
+linked data (JSON-LD inside an RO-Crate). It holds only the fixed words of the format. The classes, relation
+words and properties an author defines inside a Box are not listed here: they travel inside each Box under
+their own ids.
+
+| | |
+|---|---|
+| Namespace | `https://w3id.org/souvenance/ns#` (provisional until the w3id redirect exists) |
+| Context file | `context.jsonld`, embedded in every exported Box so it reads offline |
+| Target | RO-Crate 1.3, which is based on schema.org |
+| Rule | Terms are only added. The meaning of a published term never changes. |
+
+## 1. Classes
+
+| Term | Meaning | Is a kind of |
+|---|---|---|
+| `Box` | A Souvenance Box: items, the relations between them, and the words and properties its author defined. Added as a second type on the RO-Crate root dataset. | `schema:Dataset` |
+| `Relation` | One relation between two items. It has its own id and date, and may carry a note and property values. | `rdf:Statement` |
+| `RelationWord` | A word a Box defines to name a kind of relation, such as "orbits". It has a label, an inverse label, an emoji, and optionally a domain and a range. | `rdf:Property` |
+| `ValueProperty` | A typed value that members of a class, or relations made with a word, can carry, such as "Diameter" in km. | `rdf:Property` |
+
+## 2. Properties
+
+### On a Box
+
+| Term | Value | Meaning |
+|---|---|---|
+| `madeBy` | text | Who made the Box (`madeBy` in `memory.json`). |
+| `formatVersion` | integer | The highest `schemaVersion` found in the Box's sidecars and relations. |
+| `contentDigest` | text | A digest of the Box files the export was made from, so a tool can tell when the export is out of date. Form: `sha256:<hex>`. |
+
+### On an item
+
+| Term | Value | Meaning |
+|---|---|---|
+| `itemType` | text | The item's type exactly as the Box stores it: `note`, `link`, `person`, `event`, `place`, `record`, `data`, `image`, or a newer one. |
+| `stars` | integer 1–5 | The author's rating of the item. |
+| `radius` | number, metres | How far a place reaches around its coordinates. |
+
+### On a Relation
+
+| Term | Maps to | Meaning |
+|---|---|---|
+| `from` | `rdf:subject` | The item the relation starts at. |
+| `word` | `rdf:predicate` | The relation word: a `RelationWord` of this Box, or one of the built-in words in section 3. |
+| `to` | `rdf:object` | The item the relation points to. |
+| `edgeType` | own term, text | The relation's type or types exactly as the Box stores them, such as `related` or `at_place`. Kept so nothing is lost when a newer app writes a type this vocabulary does not know. |
+
+`from`, `word` and `to` are friendly names for the three standard RDF reification terms, so tools that know
+`rdf:Statement` understand a `Relation` without knowing Souvenance.
+
+### On a RelationWord or ValueProperty
+
+| Term | Value | On | Meaning |
+|---|---|---|---|
+| `inverseLabel` | text | RelationWord | How the relation reads from the other end: "is orbited by". |
+| `emoji` | text | both | The emoji shown with the word. |
+| `valueType` | text | ValueProperty | One of `text`, `integer`, `number`, `date`, `yes_no`. |
+| `required` | true/false | ValueProperty | Every member of the domain class must have a value. |
+| `preset` | any | ValueProperty | The value a new member starts with. |
+
+## 3. Built-in relation words
+
+A Box can relate items without defining a word, using one of the app's built-in types. Three of them have an
+exact standard equivalent and use it. The other seven are terms of this vocabulary.
+
+| Box type | Term used | Reads as | Emoji |
+|---|---|---|---|
+| `instance_of` | `rdf:type` (`@type` in JSON-LD) | is a | 🏷️ |
+| `subclass_of` | `rdfs:subClassOf` | is a kind of | 🗂️ |
+| `cites` | `schema:citation` | cites | 📚 |
+| `related` | `related` | is related to | ↔️ |
+| `at_place` | `atPlace` | is at (a place) | 📍 |
+| `at_event` | `atEvent` | is part of (an event) | 📅 |
+| `contains_person` | `containsPerson` | shows (a person) | 👤 |
+| `with_person` | `withPerson` | with (a person) — exact meaning to confirm | 🏃 |
+| `is_source_for` | `isSourceFor` | is a source for — direction to confirm | 🔗 |
+| `parent_of` | `parentOf` | is a parent of | 🌳 |
+
+A `RelationWord` of a Box is declared a sub-property of the built-in word it sits on (`rdfs:subPropertyOf`).
+A word with no built-in type sits on `related`.
+
+## 4. Standard terms reused
+
+Nothing below is new. It is listed so the whole mapping is in one place.
+
+| Box data | Term |
+|---|---|
+| Box name, item title, word label | `schema:name` (words and classes also `rdfs:label`) |
+| Item note, relation note | `schema:description` |
+| Item created, modified | `schema:dateCreated`, `schema:dateModified` |
+| Item tags | `schema:keywords` |
+| Item source page | `schema:url` |
+| Item picture | `schema:image`, pointing to the image item |
+| Image width, height | `schema:width`, `schema:height` |
+| Event start, end | `schema:startDate`, `schema:endDate` |
+| Place coordinates | `schema:geo` with a `schema:GeoCoordinates` (`latitude`, `longitude`) |
+| Property unit | `schema:unitText` |
+| Class | `rdfs:Class` |
+| Domain and range of a word or property | `rdfs:domain`, `rdfs:range` |
+| A file of the Box and the item it holds | RO-Crate `File` with `schema:about` |
+| Box id | `schema:identifier` |
+| Box export date | `schema:datePublished` |
+
+Item types map to: `note` → `schema:NoteDigitalDocument`, `link` → `schema:WebPage`, `person` →
+`schema:Person`, `event` → `schema:Event`, `place` → `schema:Place`, `image` → `schema:ImageObject`, `data` →
+`schema:SpreadsheetDigitalDocument`, `record` and any unknown type → `schema:Thing`. The exact type is always
+kept in `itemType`.
+
+## 5. Identifiers
+
+- Items, relations, relation words and value properties keep the id they have in the Box, written as
+  `urn:uuid:` followed by the id in lower case.
+- Files are identified by their path relative to the Box folder.
+- Terms of this vocabulary are identified by the namespace plus the term: `https://w3id.org/souvenance/ns#Relation`.
+
+## 6. To publish
+
+1. Agree this list.
+2. Put a human-readable page and `context.jsonld` on `sunshine-it.eu/souvenance/ns`.
+3. Claim `https://w3id.org/souvenance/` with a pull request to `perma-id/w3id.org` that redirects to that page.
+4. Generate the machine-readable definitions (`rdfs:Class` and `rdf:Property` entries with `name`,
+   `description`, `rdfs:label`, `rdfs:comment`) from this list, so the exporters can include them in each Box
+   as RO-Crate recommends.
+
+## 7. Open points
+
+1. Confirm the meaning of `with_person` and the direction of `is_source_for`.
+2. `ValueProperty` is a working name. `Property` would collide with schema.org's own `Property`.
+3. Sidecar fields `circle`, `actions` and `sourceApp` have no term yet, so the export leaves them out.
