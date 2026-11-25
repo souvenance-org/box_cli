@@ -4,7 +4,9 @@ import glob
 import io
 import json
 import os
+import re
 import shutil
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -12,6 +14,9 @@ import zipfile
 from souv import html, jsonld, validate
 from souv.box import EXPORT, Box, uid
 from souv.cli import main
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+from compare_jsonld import differences  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SIBLINGS = os.path.dirname(os.path.dirname(HERE))     # box-fixtures and box-maker are cloned next to this repository
@@ -57,21 +62,61 @@ class SouvTests(unittest.TestCase):
 
     def test_the_sample_exports_56_entities_that_all_resolve(self):
         graph = json.loads(jsonld.export(Box(SAMPLE)))["@graph"]
-        self.assertEqual(len(graph), 56)
+        own = [e for e in graph if e["@id"].startswith(jsonld.NS)]
+        self.assertEqual((len(graph) - len(own), len(own)), (56, len(jsonld.OWN)))
         ids = {e["@id"] for e in graph}
-        self.assertEqual(len(ids), 56)
+        self.assertEqual(len(ids), len(graph))
         loose = {r for e in graph for r in references(e)} - ids
         self.assertTrue(all(r.startswith(("http://", "https://")) for r in loose), loose)
         jupiter = next(e for e in graph if e.get("name") == "Jupiter")
         self.assertEqual(jupiter["@type"], ["Thing", "urn:uuid:4cfc95f5-5330-5c65-ab41-7cda78e484e5"])
-        self.assertEqual(jupiter["urn:uuid:3b1f2c7d-ceb4-5d3d-af8d-d1e4e290fcf6"], 139820)
+        self.assertEqual(jupiter["uuid:3b1f2c7d-ceb4-5d3d-af8d-d1e4e290fcf6"], 139820)
         visit = next(e for e in graph if e["@id"] == "urn:uuid:b8b2ded6-1580-5b3d-9185-531a41da3c66")
         self.assertEqual(visit["word"], {"@id": "urn:uuid:a0e991dd-3be8-53d9-969d-a41285de492b"})
-        self.assertEqual(visit["urn:uuid:89d7c1e3-a992-555e-8faa-7744442c1832"], 4200)
+        self.assertEqual(visit["uuid:89d7c1e3-a992-555e-8faa-7744442c1832"], 4200)
+
+    def test_the_license_in_memory_json_is_the_crates(self):
+        for license, written in [("https://creativecommons.org/licenses/by/4.0/", {"@id": "https://creativecommons.org/licenses/by/4.0/"}),
+                                 ("All rights reserved", "All rights reserved"), (None, None)]:
+            with self.subTest(license):
+                memory = {"id": "B0", "name": "Box", **({"license": license} if license else {})}
+                root = json.loads(jsonld.export(Box(self.box({"memory.json": memory}))))["@graph"][1]
+                self.assertEqual(root.get("license"), written)
 
     def test_the_context_file_is_the_table(self):
         with open(os.path.join(HERE, "..", "context.jsonld"), encoding="utf-8") as f:
             self.assertEqual(json.load(f)["@context"], jsonld.CONTEXT)
+
+    def test_the_table_says_what_vocabulary_md_says(self):
+        with open(os.path.join(HERE, "..", "vocabulary.md"), encoding="utf-8") as f:
+            words = f.read()
+        for term, meaning in jsonld.OWN.items():
+            with self.subTest(term):
+                self.assertIn(f"`{term}`", words)
+                self.assertIn(meaning, words)
+
+    def test_no_term_overrides_the_ro_crate_context(self):
+        with open(os.path.join(HERE, "ro-crate-1.3-context.jsonld"), encoding="utf-8") as f:
+            crate = json.load(f)["@context"]
+        self.assertEqual(set(jsonld.CONTEXT) & set(crate), set())
+
+    def test_exports_are_as_expected(self):
+        """UPDATE_FIXTURES=1 rewrites ../box-fixtures/expected/<name>.ro-crate-metadata.json; read the difference."""
+        for path in APP_MADE:
+            name = os.path.splitext(os.path.basename(path))[0] + ".ro-crate-metadata.json"
+            expected = os.path.join(SIBLINGS, "box-fixtures/expected", name)
+            made = jsonld.export(Box(path))
+            if os.environ.get("UPDATE_FIXTURES"):
+                with open(expected, "wb") as f:
+                    f.write(made)
+            with self.subTest(name), open(expected, encoding="utf-8") as f:
+                self.assertEqual(differences(json.load(f), json.loads(made)), [])
+
+    def test_compare_jsonld_matches_by_id_and_ignores_order(self):
+        a = {"@graph": [{"@id": "x", "k": [1, 2], "n": 1.0}, {"@id": "y"}]}
+        self.assertEqual(differences(a, {"@graph": [{"@id": "y"}, {"@id": "x", "k": [2, 1], "n": 1}]}), [])
+        self.assertEqual(differences(a, {"@graph": [{"@id": "x", "k": 2, "n": 1}]}),
+                         ["y: only in the first", "x k: 1 → -"])
 
     def test_export_in_place_is_current_repeatable_and_keeps_every_entry(self):
         mem = shutil.copy(SAMPLE, os.path.join(self.tmp, "sample.mem"))
@@ -126,6 +171,16 @@ class SouvTests(unittest.TestCase):
         self.assertNotIn("<img src=x", page)
         self.assertNotIn('href="javascript', page)
         self.assertIn('href="https://example.org/?a=1&amp;b=2"', page)
+
+    def test_the_guide_is_the_numbered_rtf_notes_from_0(self):
+        rtf = lambda title, **more: {"id": title[:2].strip() or "X", "type": "note", "title": title, **more}
+        folder = self.box({"b.rtf": "{\\rtf1 b}", "b.rtf.meta.json": rtf("10 · Last"),
+                           "a.rtf": "{\\rtf1 a}", "a.rtf.meta.json": rtf("2 · Second"),
+                           "s.rtf": "{\\rtf1 s}", "s.rtf.meta.json": rtf("0 · Start here"),
+                           "o.rtf": "{\\rtf1 o}", "o.rtf.meta.json": {**rtf("Old start", stars=5), "id": "O"}})
+        page = html.export(Box(folder)).decode()
+        guide = page[page.index('<section id="guide">'):page.index("</section>")]
+        self.assertEqual(re.findall(r"<h3>([^<]+)</h3>", guide), ["0 · Start here", "2 · Second", "10 · Last"])
 
     def test_rtf_as_box_maker_writes_it(self):
         out = html.rtf(r"{\rtf1\uc1{\fonttbl{\f0 Georgia;}}\pard\b\fs40 1 \u183? Title\b0\fs24\par"
@@ -236,6 +291,19 @@ class SouvTests(unittest.TestCase):
         self.assertEqual(run("show", SAMPLE, "Pluto")[0], 2)
         code, out = run("ls", SAMPLE, "--class", "planet", "--json")
         self.assertEqual(sorted(r["title"] for r in json.loads(out)), ["Earth", "Jupiter"])
+
+    def test_export_and_pack_warn_of_heic_images(self):
+        folder = self.box({"a.heic": "", "a.heic.meta.json": {"id": "A1", "type": "image", "title": "a"}})
+        for argv in (["export", folder, "--in-place"], ["pack", folder], ["export", folder, "--stdout", "html"]):
+            with self.subTest(argv[-1]):
+                err = io.StringIO()
+                with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())), contextlib.redirect_stderr(err):
+                    self.assertEqual(main(argv), 0)
+                self.assertIn("1 HEIC image in the preview show only in Safari: a.heic", err.getvalue())
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())), contextlib.redirect_stderr(err):
+            main(["export", folder, "--stdout", "jsonld"])
+        self.assertEqual(err.getvalue(), "")
 
     def test_exit_codes(self):
         self.assertEqual(main(["validate", SAMPLE]), 0)

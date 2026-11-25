@@ -9,12 +9,37 @@ NS = "https://w3id.org/souvenance/ns#"
 RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 CRATE = "https://w3id.org/ro/crate/1.3"
 
-# The vocabulary, one table: context.jsonld is this, and a test says so.
-OWN = ["Box", "Relation", "RelationWord", "ValueProperty", "madeBy", "formatVersion", "contentDigest", "itemType",
-       "stars", "radius", "edgeType", "inverseLabel", "emoji", "valueType", "required", "preset", "related",
-       "atPlace", "atEvent", "containsPerson", "withPerson", "isSourceFor", "parentOf"]
+# The vocabulary, one table: context.jsonld and the definitions in every export are this, and tests say so.
+# Each meaning is as vocabulary.md words it.
+OWN = {
+    "Box": "A Souvenance Box: items, the relations between them, and the words and properties its author defined.",
+    "Relation": "One relation between two items. It has its own id and date, and may carry a note and property values.",
+    "RelationWord": "A word a Box defines to name a kind of relation, such as \"orbits\".",
+    "ValueProperty": "A typed value that members of a class, or relations made with a word, can carry, such as \"Diameter\" in km.",
+    "madeBy": "Who made the Box (`madeBy` in `memory.json`).",
+    "formatVersion": "The highest `schemaVersion` found in the Box's sidecars and relations.",
+    "contentDigest": "A digest of the Box files the export was made from, so a tool can tell when the export is out of date.",
+    "itemType": "The item's type exactly as the Box stores it",
+    "stars": "The author's rating of the item.",
+    "radius": "How far a place reaches around its coordinates.",
+    "edgeType": "The relation's type or types exactly as the Box stores them",
+    "inverseLabel": "How the relation reads from the other end",
+    "emoji": "The emoji shown with the word.",
+    "valueType": "One of `text`, `integer`, `number`, `date`, `yes_no`.",
+    "required": "Every member of the domain class must have a value.",
+    "preset": "The value a new member starts with.",
+    "related": "is related to",
+    "atPlace": "is at (a place)",
+    "atEvent": "is part of (an event)",
+    "containsPerson": "shows (a person)",
+    "withPerson": "with (a person)",
+    "isSourceFor": "is a source for",
+    "parentOf": "is a parent of",
+}
+KIND_OF = {"Box": "http://schema.org/Dataset", "Relation": RDF + "Statement",
+           "RelationWord": RDF + "Property", "ValueProperty": RDF + "Property"}
 CONTEXT = {**{term: NS + term for term in OWN},
-           "from": RDF + "subject", "word": RDF + "predicate", "to": RDF + "object"}
+           "from": RDF + "subject", "word": RDF + "predicate", "to": RDF + "object", "uuid": "urn:uuid:"}
 
 SCHEMA_TYPE = {"note": "NoteDigitalDocument", "link": "WebPage", "person": "Person", "event": "Event",
                "place": "Place", "image": "ImageObject", "data": "SpreadsheetDigitalDocument"}
@@ -35,6 +60,11 @@ MEDIA = {"md": "text/markdown", "markdown": "text/markdown", "txt": "text/plain"
 
 def urn(value):
     return "urn:uuid:" + str(value).lower()
+
+
+def key_of(value):
+    """An id as a JSON-LD key: RO-Crate allows only terms and compact IRIs there, so uuid: and not urn:uuid:."""
+    return "uuid:" + str(value).lower()
 
 
 def ref(value):
@@ -99,7 +129,7 @@ def word_key(box, relation):
     if kind in ("instance_of", "subclass_of", "cites"):
         return BUILT_IN[kind]
     if box.row_of(relation):
-        return (urn(relation["relation"]),) * 2
+        return key_of(relation["relation"]), urn(relation["relation"])
     return BUILT_IN.get(kind, BUILT_IN["related"])
 
 
@@ -107,9 +137,18 @@ def property_values(box, entity, properties):
     for name, value in (properties or {}).items():
         row = box.by_label.get(name)
         if row:
-            add(entity, urn(row["id"]), value)
+            add(entity, key_of(row["id"]), value)
         else:
             add(entity, "additionalProperty", {"@type": "PropertyValue", "name": name, "value": value})
+
+
+def definitions():
+    """The vocabulary's own terms, as RO-Crate asks for terms outside its context."""
+    for term, meaning in OWN.items():
+        e = {"@id": NS + term, "@type": "rdfs:Class" if term in KIND_OF else "rdf:Property",
+             "rdfs:label": term, "rdfs:comment": meaning}
+        add(e, "rdfs:subClassOf", ref(KIND_OF[term]) if term in KIND_OF else None)
+        yield e
 
 
 def graph(box):
@@ -120,6 +159,8 @@ def graph(box):
     add(root, "name", memory.get("name") or box.root_name)
     add(root, "description", f"A Souvenance Box with {len(box.items)} items and {len(box.relations)} relations.")
     add(root, "datePublished", memory.get("exportedAt"))
+    license = memory.get("license")
+    add(root, "license", ref(license) if re.match(r"https?://", str(license)) else license)
     add(root, "madeBy", memory.get("madeBy"))
     add(root, "formatVersion", max([v for v in versions if isinstance(v, int)], default=None))
     add(root, "contentDigest", box.digest())
@@ -183,10 +224,10 @@ def graph(box):
 
     relations = []
     for r in box.relations:
-        key, iri = word_key(box, r)
+        word, iri = word_key(box, r)
         source, target = uid(r["from"]), r.get("to")
         if source in items and target:
-            add(items[source], key, urn(target) if key == "@type" else ref(urn(target)))
+            add(items[source], word, urn(target) if word == "@type" else ref(urn(target)))
         e = {"@id": urn(r["id"]), "@type": "Relation", "from": ref(urn(r["from"])), "word": ref(iri)}
         add(e, "to", ref(urn(target)) if target else None)
         add(e, "edgeType", one(types(r)))
@@ -209,7 +250,7 @@ def graph(box):
     descriptor = {"@id": "ro-crate-metadata.json", "@type": "CreativeWork",
                   "conformsTo": ref(CRATE), "about": ref("./")}
     by_id = lambda group: sorted(group, key=lambda e: e["@id"])
-    return [descriptor, root] + by_id(words) + by_id(items.values()) + by_id(geos) + by_id(relations) + by_id(files)
+    return [descriptor, root] + by_id(definitions()) + by_id(words) + by_id(items.values()) + by_id(geos) + by_id(relations) + by_id(files)
 
 
 def export(box):

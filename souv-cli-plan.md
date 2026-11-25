@@ -10,7 +10,7 @@ skill: `scripts/build_box.py` writes the format, `reference/spec.md` describes t
 
 Built in `souv/` (run from the repository: `python3 -m souv …`, tests `python3 -m unittest discover tests`):
 the reader, `info`, `ls`, `validate`, `export` to JSON-LD and HTML, `unpack`, `pack` and `show`. Not built: `path`,
-`diff`, `build`, `spec`, the writer, the vocabulary definitions block, the search box.
+`diff`, `build`, `spec`, the writer, the search box.
 
 Where the code departs from the text below, the code and `box-fixtures/Format.md` are right:
 
@@ -22,14 +22,33 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
 - 6.5: hidden files (a name or folder starting with `.`) are not part of the digest, as they are not part of a Box.
 - 6.3: a word row with a `parent` row is `rdfs:subPropertyOf` that row. Item types the vocabulary does not
   list (`pdf`, `voice_memo`, `sketch`, `sheet`, `file`) are `Thing`.
-- 6.3: the vocabulary definitions are not in the graph yet; the 56 entities of the sample do not count them.
+- 6.3: the vocabulary definitions follow the root, one per term with `rdfs:label`, `rdfs:comment` (the meaning)
+  and, for a class, `rdfs:subClassOf`, as RO-Crate words ad-hoc terms; not `name` and `description` as
+  `vocabulary.md` §6 says. The sample's 56 entities do not count them.
 - 4.4: the timeline shows events by start date and items whose date the person chose (`dateChosen`).
+- Q6: `Format.md` §4 and §6 answer `with_person`, `is_source_for`, `circle`, `actions` and `types`. The guide is
+  the RTF notes whose title starts with a number, in number order, `0` being "Start here" (Bas, 2026-11-25; 4.4).
 - Q4: Python. Q7: `souv`. Q5: `souv`'s own code is MIT; a license for a Box's content is still open.
 - M1: `unpack` extracts the Box folder as it is in the zip (skipping `__MACOSX/` and `._` entries, with the
   limits of `Format.md` §10 rule 1); it does not merge like the app. `pack` gives each entry its file's
   modified time; it puts a fresh export in the zip and leaves the folder as it is (4.1: never write to the
   input), and refuses what `unpack` would refuse. M1 is done when unpack then pack keeps every byte of every file of every `.mem` fixture, and
   `souv` reads each package as `../box-fixtures/expected/mem.json` records.
+- M3: each term's meaning sits beside it in the table in `souv/jsonld.py`, which gives both `context.jsonld` and
+  the vocabulary definitions block; a test checks the table against `vocabulary.md`. The expected exports go to
+  `../box-fixtures/expected/`, next to `mem.json`, written by a regenerate command, never by hand. No CI: a local
+  script runs a JSON-LD processor and an RO-Crate validator over the exports: `tools/check_exports.py`, with
+  pyld 3.3.0 and roc-validator 0.14.0 (the `rocrate-validator` command). On 2026-11-25 every export expands
+  without losing a key, and every Box fails two REQUIRED checks of RO-Crate 1.3: the root has no `license`
+  (Q5), and a property key written as a bare `urn:uuid:…` is not a term or compact IRI (§4.1; Q8, D10).
+- Q5 for Boxes: an optional `license` in `memory.json` (`Format.md` §10), carried to the root. Q8: keys are
+  `uuid:` + id, with `"uuid": "urn:uuid:"` in the context. Since then a Box with a license passes every REQUIRED
+  check. The fixtures carry CC BY 4.0 (`https://creativecommons.org/licenses/by/4.0/`) and all five pass every
+  REQUIRED check (2026-11-25).
+- M4: UC1 passed by hand (Bas, 2026-11-25) on the box-maker sample and the app-made Boxes. "The HTML validates"
+  is checked in Python by `tools/check_exports.py`: html5lib reports no HTML5 parse error, no id is used twice,
+  and every link and image resolves. A HEIC image shows only in Safari, so `export` and `pack` warn of one on
+  stderr; the preview keeps it as it is.
 
 ## 0. How to use this plan
 
@@ -65,7 +84,7 @@ SQLite export, Windows packaging, editing a Box from the terminal.
 | D7 | Target RO-Crate 1.3 (newest release on 2026-11-25). | Assumed |
 | D8 | Python 3.9+, standard library only at runtime. Reasons: `build_box.py` already is, it runs in Claude's sandbox without network, and Mac and most Linux systems have it. | Assumed, see Q4 |
 | D9 | The command is `souv`. `box` is already the name of Box.com's CLI. | Assumed |
-| D10 | Ids are `urn:uuid:` plus the Box's own id in lower case. Custom words and properties are JSON-LD keys by that IRI, not by label. | Assumed, see Q8 |
+| D10 | Ids are `urn:uuid:` plus the Box's own id in lower case. Custom words and properties are JSON-LD keys by that IRI, written `uuid:` + id (a prefix in the context), not by label. | Decided (Q8) |
 | D11 | The Box's own files stay the source of truth. The export is derived and may be deleted and regenerated at any time. | Assumed |
 | D12 | The app's export and the CLI's export must be equal after JSON parsing, not byte for byte. | Assumed |
 
@@ -176,9 +195,9 @@ One self-contained file. No external requests, no web fonts, no CDN. Styles and 
 Content, in this order:
 
 1. **Header:** Box name, maker, export date, counts.
-2. **Guide:** the "Start here" note and the lessons, in order, rendered from RTF or Markdown. Until the app
-   says how it marks them (Q6), take RTF notes: the one with five stars first, then titles starting with a
-   number, in number order.
+2. **Guide:** the "Start here" note and the lessons, in order. They are the RTF notes whose title starts with a
+   number, in number order: `0` is "Start here" ("0 · Start here"), `1`, `2`, … the lessons ("1 · What orbits
+   what"). Stars play no part. Any other note is an item like the rest.
 3. **Model:** the classes as a tree; the relation words with label, inverse, domain and range; the value
    properties with type, unit and required.
 4. **Items:** grouped by class, then by type for items without a class. Each item has an anchor (its id) and
@@ -341,6 +360,7 @@ General form:
 | `name` | `memory.json` name |
 | `description` | "A Souvenance Box with N items and M relations." |
 | `datePublished` | `exportedAt` |
+| `license` | `memory.json` license, when present: a reference when it is a URL, else the text |
 | `madeBy` | `madeBy`, when present |
 | `formatVersion` | highest `schemaVersion` in the Box |
 | `contentDigest` | see 6.5 |
@@ -367,7 +387,7 @@ The two export files are not listed in `hasPart`.
 | `geo` | a reference to `{"@id": "#geo-<id>", "@type": "GeoCoordinates", "latitude", "longitude"}` |
 | `radius` | `place.radiusM` |
 | `rdfs:label` | `title`, for a class |
-| `urn:uuid:<property id>` | each property value, by the row with that label. Text as a string, numbers as numbers, yes/no as true/false, dates as ISO strings. |
+| `uuid:<property id>` | each property value, by the row with that label. Text as a string, numbers as numbers, yes/no as true/false, dates as ISO strings. |
 | `additionalProperty` | a value whose label has no row: `{"@type": "PropertyValue", "name", "value"}` |
 | one key per relation | see "Relation" below |
 
@@ -395,7 +415,7 @@ Sidecar fields `circle`, `actions` and `sourceApp` are not exported.
    | type `instance_of` | `@type` | the class id, as a string |
    | type `subclass_of` | `rdfs:subClassOf` | reference |
    | type `cites` | `citation` | reference |
-   | has a `relation` row | `urn:uuid:<row id>` | reference |
+   | has a `relation` row | `uuid:<row id>` | reference |
    | another built-in type | its term: `related`, `atPlace`, `atEvent`, `containsPerson`, `withPerson`, `isSourceFor`, `parentOf` | reference |
    | an unknown type | `related` | reference |
 
@@ -410,7 +430,7 @@ Sidecar fields `circle`, `actions` and `sourceApp` are not exported.
    | `edgeType` | `types` as stored (one string, or a list) |
    | `dateCreated` | `created` |
    | `description` | `note` |
-   | `urn:uuid:<property id>` | each property value of the relation |
+   | `uuid:<property id>` | each property value of the relation |
 
 A relation whose `from` is not in the Box gets only the node.
 
@@ -440,21 +460,21 @@ vocabulary's terms as a fixed block, generated from the same table as `context.j
  "dateCreated": "2026-11-24T12:00:00Z", "dateModified": "2026-11-24T12:00:00Z",
  "image": {"@id": "urn:uuid:ad70599b-a7d2-5d68-917e-5ec623d56c51"},
  "citation": {"@id": "urn:uuid:cc9a758a-4c2f-57f6-8cd9-8162b7db57eb"},
- "urn:uuid:3b1f2c7d-ceb4-5d3d-af8d-d1e4e290fcf6": 139820,
- "urn:uuid:431c937c-b289-5681-abb1-2d84e5c58446": true,
- "urn:uuid:4a2ebfdb-3363-517c-91b6-4992bf678a9f": 95}
+ "uuid:3b1f2c7d-ceb4-5d3d-af8d-d1e4e290fcf6": 139820,
+ "uuid:431c937c-b289-5681-abb1-2d84e5c58446": true,
+ "uuid:4a2ebfdb-3363-517c-91b6-4992bf678a9f": 95}
 
 {"@id": "urn:uuid:e1bea35e-e0b1-5e74-8ac1-054afbb7eff1",
  "@type": ["Event", "urn:uuid:3bf9b20d-605e-5b52-8ab1-b906719e16fd"],
  "itemType": "event", "name": "Juno arrives at Jupiter", "startDate": "2016-07-05T03:53:00Z",
- "urn:uuid:a0e991dd-3be8-53d9-969d-a41285de492b": {"@id": "urn:uuid:3ae54573-ab55-5f16-8ac0-6aa6eb1d3182"}}
+ "uuid:a0e991dd-3be8-53d9-969d-a41285de492b": {"@id": "urn:uuid:3ae54573-ab55-5f16-8ac0-6aa6eb1d3182"}}
 
 {"@id": "urn:uuid:b8b2ded6-1580-5b3d-9185-531a41da3c66", "@type": "Relation",
  "from": {"@id": "urn:uuid:e1bea35e-e0b1-5e74-8ac1-054afbb7eff1"},
  "word": {"@id": "urn:uuid:a0e991dd-3be8-53d9-969d-a41285de492b"},
  "to": {"@id": "urn:uuid:3ae54573-ab55-5f16-8ac0-6aa6eb1d3182"},
  "edgeType": "related", "dateCreated": "2026-11-24T12:00:00Z",
- "urn:uuid:89d7c1e3-a992-555e-8faa-7744442c1832": 4200}
+ "uuid:89d7c1e3-a992-555e-8faa-7744442c1832": 4200}
 
 {"@id": "urn:uuid:a0e991dd-3be8-53d9-969d-a41285de492b",
  "@type": ["rdf:Property", "RelationWord"], "name": "visited", "rdfs:label": "visited",
@@ -521,10 +541,10 @@ export.
    package would remove the second implementation, at the cost of a heavier install on Linux.
 5. **License.** RO-Crate expects a license on the root, and a repository will ask for one. A Box has none.
    An optional `license` in `memory.json` would solve it.
-6. **Meanings.** `with_person`; the direction of `is_source_for`; `circle`; `actions`; when `types` holds
+6. **Meanings.** *Answered: see the Status.* `with_person`; the direction of `is_source_for`; `circle`; `actions`; when `types` holds
    more than one type; how the app marks the "Start here" note and the lessons.
 7. **Name.** `souv` (D9), or something else.
-8. **Readable keys.** D10 writes a custom property as `"urn:uuid:…": 139820`. It is always valid and needs no
+8. **Readable keys.** *Answered: the `uuid:` prefix.* D10 writes a custom property as `"urn:uuid:…": 139820`. It is always valid and needs no
    rules. The alternative is `"Diameter": 139820` with the label mapped in a per-Box context, which reads
    better but needs shared rules for labels that clash, repeat or contain odd characters.
 9. **Where the code lives.** A new repository is assumed, with box-maker's script moved in at M6.

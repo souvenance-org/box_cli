@@ -14,6 +14,12 @@ A Box is a `.mem` file or an unpacked Box folder. Add `--json` to `info`, `ls`, 
 
 Without installing: `python3 -m souv …` from this folder. Tests: `python3 -m unittest discover tests`.
 
+Compare two exports after parsing: `python3 tools/compare_jsonld.py a.json b.json`. The expected exports in
+`../box-fixtures/expected/` are rewritten with `UPDATE_FIXTURES=1` before the test command.
+
+Check the exports with a JSON-LD processor (pyld), the RO-Crate 1.3 validator and an HTML5 parser (html5lib): `python3 tools/check_exports.py
+[--severity recommended]`. The first run installs both in `tools/.venv` and needs the network.
+
 The plan is `souv-cli-plan.md`, the terms `vocabulary.md` and `context.jsonld`.
 
 MIT, see `LICENSE`.

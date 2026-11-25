@@ -9,10 +9,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```
-python3 -m souv info|ls|validate|export …          # run without installing
+python3 -m souv info|ls|show|validate|export|unpack|pack …   # run without installing
 python3 -m unittest discover tests                 # all tests
 python3 -m unittest tests.test_souv.SouvTests.test_exit_codes   # one test
+UPDATE_FIXTURES=1 python3 -m unittest tests.test_souv.SouvTests.test_exports_are_as_expected
+                                                   # rewrite ../box-fixtures/expected/*.ro-crate-metadata.json
+python3 tools/compare_jsonld.py a.json b.json      # two exports, compared after parsing
+python3 tools/check_exports.py                     # pyld, RO-Crate 1.3 validator, html5lib over the fixtures' exports
+                                                   # (first run installs them in tools/.venv; needs network)
 ```
+
+A change to the JSON-LD export changes the expected exports: regenerate them and read the diff in box-fixtures.
 
 The tests need two sibling repositories cloned next to this one: `../box-maker` (uses
 `sample/Box maker sample.mem`) and `../box-fixtures` (uses `mem/*.mem`). They raise at import if missing.
@@ -23,8 +30,9 @@ The tests need two sibling repositories cloned next to this one: `../box-maker` 
   the plan; where they differ, the code and `../box-fixtures/Format.md` win. Sections 1–2 (goal, decisions)
   are not to be reopened without asking Bas; items marked **to confirm** mean stop and ask.
 - Never invent a field of the Box format. Known fields come from box-maker's output and `Format.md`.
-- A vocabulary change touches `vocabulary.md`, `context.jsonld` and the tests together
-  (`test_the_context_file_is_the_table` checks `context.jsonld` against `jsonld.CONTEXT`).
+- A vocabulary change touches `OWN` in `jsonld.py`, `vocabulary.md` and `context.jsonld` together. Tests check
+  `context.jsonld` against the table, each meaning against `vocabulary.md`, and that no key overrides the
+  RO-Crate context (saved in `tests/ro-crate-1.3-context.jsonld`).
 
 ## Architecture
 

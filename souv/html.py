@@ -271,11 +271,10 @@ def export(box):
             parts.append(f'<p class="meta"><a href="{esc(file_id(item["path"]))}">{esc(item["path"])}</a></p>')
         return "\n".join(p for p in parts if p) + "</article>"
 
-    # The guide: RTF notes, the five-star one first, then numbered titles in number order (plan 4.4, until Q6).
+    # The guide: RTF notes whose title starts with a number, in number order; 0 is "Start here" (plan 4.4).
     lesson = lambda i: re.match(r"\d+", title(i))
-    notes = [i for i, it in items.items() if it["meta"]["type"] == "note" and it["path"].endswith(".rtf")]
-    guide = (by_title(i for i in notes if items[i]["meta"].get("stars") == 5 and not lesson(i))
-             + sorted((i for i in notes if lesson(i)), key=lambda i: (int(lesson(i).group()), title(i))))
+    notes = [i for i, it in items.items() if it["meta"]["type"] == "note" and it["path"].endswith(".rtf") and lesson(i)]
+    guide = sorted(notes, key=lambda i: (int(lesson(i).group()), title(i)))
     tables = by_title(i for i, it in items.items() if it["meta"]["type"] == "data" and i not in guide)
     placed = set(guide) | set(tables)
 

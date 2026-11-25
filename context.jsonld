@@ -8,6 +8,7 @@
     "from": "http://www.w3.org/1999/02/22-rdf-syntax-ns#subject",
     "word": "http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate",
     "to": "http://www.w3.org/1999/02/22-rdf-syntax-ns#object",
+    "uuid": "urn:uuid:",
 
     "madeBy": "https://w3id.org/souvenance/ns#madeBy",
     "formatVersion": "https://w3id.org/souvenance/ns#formatVersion",

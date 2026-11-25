@@ -115,6 +115,9 @@ kept in `itemType`.
 
 - Items, relations, relation words and value properties keep the id they have in the Box, written as
   `urn:uuid:` followed by the id in lower case.
+- Where such an id is a key (a property value, a relation word on an item), it is written `uuid:` followed by
+  the id: the context maps the prefix `uuid` to `urn:uuid:`, so the meaning is the same. RO-Crate 1.3 allows
+  only terms and compact IRIs as keys.
 - Files are identified by their path relative to the Box folder.
 - Terms of this vocabulary are identified by the namespace plus the term: `https://w3id.org/souvenance/ns#Relation`.
 

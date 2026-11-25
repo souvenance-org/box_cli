@@ -115,8 +115,18 @@ def check(args):
     return 1 if failed else 0
 
 
+def warn_heic(box):
+    """HEIC, the iPhone's photo format, shows in Safari only: elsewhere the preview has an empty frame."""
+    heic = [n for n in box.content if n.lower().endswith((".heic", ".heif"))]
+    if heic:
+        print(f"souv: warning: {len(heic)} HEIC image{'s' * (len(heic) > 1)} in the preview show only in Safari: "
+              + ", ".join(heic), file=sys.stderr)
+
+
 def export(args):
     box = Box(args.box)
+    if args.stdout != "jsonld":
+        warn_heic(box)
     if args.stdout:
         sys.stdout.buffer.write(jsonld.export(box) if args.stdout == "jsonld" else html.export(box))
         return 0
@@ -163,6 +173,8 @@ def pack(args):
     box = Box(args.box)
     out = args.out or os.path.normpath(args.box) + ".mem"
     made = {} if args.no_export else dict(zip(EXPORT, (jsonld.export(box), html.export(box))))
+    if made:
+        warn_heic(box)
     partial = out + ".partial"
     try:
         with zipfile.ZipFile(partial, "w") as z:
