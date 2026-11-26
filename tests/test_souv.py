@@ -61,12 +61,17 @@ class SouvTests(unittest.TestCase):
         self.assertEqual(sorted(rule for rule, _, _ in found), ["W01", "W05"])
         self.assertIn("Galileo Galilei orbits Earth", found[0][2])
 
-    def test_the_sample_exports_63_entities_that_all_resolve(self):
+    def test_the_sample_exports_76_entities_that_all_resolve(self):
         graph = json.loads(jsonld.export(Box(SAMPLE)))["@graph"]
         own = [e for e in graph if e["@id"].startswith(jsonld.NS)]
         # Plan 6.3's 56; how its items came in (the app and the action, every item says Souvenance); the three words'
-        # other ends as properties of their own; Padua's reach as a GeoCircle; the Souvenance profile.
-        self.assertEqual((len(graph) - len(own), len(own)), (63, len(jsonld.OWN)))
+        # other ends as properties of their own; Padua's reach in metres; the Souvenance profile; the Box id; the 12
+        # standard terms the crate points to (RO-Crate at RECOMMENDED, Design/Interop.md I1).
+        self.assertEqual((len(graph) - len(own), len(own)), (76, len(jsonld.OWN)))
+        root = graph[1]
+        mentioned = {m["@id"] for m in (root["mentions"] if isinstance(root["mentions"], list) else [root["mentions"]])}
+        pointed = {r for e in graph for k, v in e.items() if k != "@id" for r in references({k: v})}
+        self.assertEqual({e["@id"] for e in graph} - pointed - mentioned, {"ro-crate-metadata.json"}, "every entity is reached")
         inverse = next(e for e in graph if e["@id"] == "urn:souvenance:inverse:a0e991dd-3be8-53d9-969d-a41285de492b")
         self.assertEqual((inverse["rdfs:label"], inverse["owl:inverseOf"]), ("was visited by", {"@id": "urn:uuid:a0e991dd-3be8-53d9-969d-a41285de492b"}))
         self.assertTrue(all(e.get("rdfs:range", {}).get("@id", "").startswith(jsonld.XSD) for e in graph if "owl:DatatypeProperty" in e["@type"]))
@@ -95,7 +100,8 @@ class SouvTests(unittest.TestCase):
         orcid = "https://orcid.org/0000-0002-1825-0097"
         g = graph(madeBy="Anna", email="anna@example.org", orcid=orcid)
         self.assertEqual(g["./"]["author"], {"@id": orcid})
-        self.assertEqual(g[orcid], {"@id": orcid, "@type": "Person", "name": "Anna", "email": "anna@example.org"})
+        self.assertEqual(g[orcid], {"@id": orcid, "@type": "Person", "name": "Anna", "email": "anna@example.org", "contactPoint": {"@id": "#contact"}})
+        self.assertEqual((g["./"]["publisher"], g["#contact"]["email"]), ({"@id": orcid}, "anna@example.org"))
         self.assertEqual(graph(madeBy="Anna", orcid="0000-0002-1825-0097")["./"]["author"], {"@id": "#author"},
                          "an iD not written as its URL names nobody")
         self.assertNotIn("author", graph()["./"])
@@ -191,8 +197,8 @@ class SouvTests(unittest.TestCase):
                          [(False, "Shared in from another app"), (False, "Made by hand")])
         self.assertEqual(graph["#from-souvenance"]["name"], "Made in Souvenance")
         self.assertNotIn("sameAs", graph["#app-files"])     # the core's Files is any file found, not Apple's app
-        self.assertEqual(sorted(r["@id"] for r in graph["./"]["mentions"]),
-                         ["#from-files", "#from-manual", "#from-photos", "#from-shared", "#from-souvenance"])
+        actions = ["#from-files", "#from-manual", "#from-photos", "#from-shared", "#from-souvenance"]
+        self.assertEqual([r["@id"] for r in graph["./"]["mentions"]][:5], actions, "the root mentions the actions first")
 
     def test_a_hostile_box_renders_as_text(self):
         folder = self.box({

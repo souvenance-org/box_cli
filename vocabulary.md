@@ -101,15 +101,17 @@ Nothing below is new. It is listed so the whole mapping is in one place.
 | Item picture | `schema:image`, pointing to the image item |
 | Image width, height | `schema:width`, `schema:height` |
 | Event start, end | `schema:startDate`, `schema:endDate` |
-| Place coordinates | `schema:geo` with a `schema:GeoCoordinates` (`latitude`, `longitude`) |
+| Place coordinates | `schema:geo`, one entity both a `schema:GeoCoordinates` (`latitude`, `longitude`) and a GeoSPARQL `Geometry` (`asWKT` `POINT (lng lat)`), as RO-Crate 1.3 asks |
 | Property unit | `schema:unitText` |
 | Class | `rdfs:Class` |
 | Domain and range of a word or property | `rdfs:domain`, `rdfs:range` |
 | A file of the Box and the item it holds | RO-Crate `File` with `schema:about` |
-| Box id | `schema:identifier` |
+| Box id | `schema:identifier`, a `schema:PropertyValue` (`propertyID` RFC 9562, `value` the `urn:uuid:`) |
 | Box export date | `schema:datePublished` |
+| The Box's license | `schema:license`: a URL is a `schema:CreativeWork` with its `name` and `description`; a sentence stays text |
+| Who publishes the Box | `schema:publisher`: the sender, the same `Person` as `author`; their email also as a `schema:ContactPoint` |
 | Box format version (the highest `schemaVersion` in its files) | `schema:schemaVersion` |
-| Place reach (`radiusM`) | `schema:geo` a `schema:GeoCircle`: `geoMidpoint` the coordinates, `geoRadius` in metres |
+| Place reach (`radiusM`) | `schema:additionalProperty`, a `schema:PropertyValue` named `radius` with `unitCode` `MTR` (metres, UN/CEFACT) |
 | How a relation word reads from the other end (`inverse`) | a property of its own, `urn:souvenance:inverse:<row id>`, with `rdfs:label` and `owl:inverseOf` the word, as the app's OWL export names it |
 | A value property's kind (`text`, `integer`, `number`, `date`, `yes_no`) | `rdfs:range` `xsd:string`, `xsd:integer`, `xsd:decimal`, `xsd:date` (every value a day) or `xsd:dateTime`, `xsd:boolean` |
 | Who sent the Box (`madeBy`, `email`, `orcid` in `memory.json`) | `schema:author`, a `schema:Person` with `schema:name` and `schema:email`, named by its ORCID iD when there is one (else `#author`); the sender's word, not checked |
@@ -119,6 +121,10 @@ Item types map to: `note` → `schema:NoteDigitalDocument`, `link` → `schema:W
 `schema:Person`, `event` → `schema:Event`, `place` → `schema:Place`, `image` → `schema:ImageObject`, `data` →
 `schema:SpreadsheetDigitalDocument`, `record` and any unknown type → `schema:Thing`. The exact type is always
 kept in `itemType`.
+
+Every entity has a `name` and a schema.org type (a relation is also a `schema:Statement` named by its sentence, a
+word a `schema:Property`), every term the crate points to is described in it, and the root `mentions` what nothing
+else points to: RO-Crate 1.3 at RECOMMENDED (`Design/Interop.md` I1).
 
 ## 5. Identifiers
 

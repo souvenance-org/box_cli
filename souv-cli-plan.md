@@ -378,7 +378,7 @@ General form:
 |---|---|
 | `@id` | `./` |
 | `@type` | `Dataset`, with `conformsTo` the Souvenance profile, `https://w3id.org/souvenance/profile`, described in the crate as a `Profile` (Bas, 2026-11-26; was the own class `Box`) |
-| `identifier` | `urn:uuid:` + `memory.json` id |
+| `identifier` | `#identifier`, a `PropertyValue`: `propertyID` RFC 9562, `value` `urn:uuid:` + `memory.json` id |
 | `name` | `memory.json` name |
 | `description` | "A Souvenance Box with N items and M relations." |
 | `datePublished` | `exportedAt` |
@@ -387,7 +387,8 @@ General form:
 | `schemaVersion` | highest `schemaVersion` in the Box (was the own term `formatVersion`) |
 | `contentDigest` | see 6.5 |
 | `hasPart` | the File entities |
-| `mentions` | the provenance actions (below) |
+| `mentions` | the provenance actions (below), then every entity nothing else points to |
+| `publisher` | the author (Bas, 2026-11-26) |
 
 The two export files are not listed in `hasPart`.
 
@@ -406,8 +407,8 @@ The two export files are not listed in `hasPart`.
 | `image` | `picture.item`, as a reference to the image item |
 | `width`, `height` | `media` |
 | `startDate`, `endDate` | `DTSTART`, `DTEND` of an event's `.ics`, as ISO 8601 |
-| `geo` | a reference to `{"@id": "#geo-<id>", "@type": "GeoCoordinates", "latitude", "longitude"}` |
-| `geo` with a reach | a `GeoCircle` (`#area-<id>`): `geoMidpoint` the coordinates, `geoRadius` `place.radiusM` (was the own term `radius`) |
+| `geo` | a reference to `{"@id": "#geo-<id>", "@type": ["GeoCoordinates", "Geometry"], "name", "latitude", "longitude", "asWKT"}` |
+| `additionalProperty` | the reach, `place.radiusM`, as `#value-<id>-radius`, a `PropertyValue` with `unitCode` `MTR` (was the own term `radius`); a property without a row the same way |
 | `rdfs:label` | `title`, for a class |
 | `uuid:<property id>` | each property value, by the row with that label. Text as a string, numbers as numbers, yes/no as true/false, dates as ISO strings. |
 | `additionalProperty` | a value whose label has no row: `{"@type": "PropertyValue", "name", "value"}` |
