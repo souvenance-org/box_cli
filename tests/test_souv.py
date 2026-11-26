@@ -125,7 +125,7 @@ class SouvTests(unittest.TestCase):
         self.assertEqual(set(jsonld.CONTEXT) & set(crate), set())
 
     def test_exports_are_as_expected(self):
-        """UPDATE_FIXTURES=1 rewrites ../box-fixtures/expected/<name>.ro-crate-metadata.json; read the difference."""
+        """UPDATE_FIXTURES=1 rewrites ../box-fixtures/expected/<name>.ro-crate-metadata.json and .ro-crate-preview.html."""
         for path in APP_MADE:
             name = os.path.splitext(os.path.basename(path))[0] + ".ro-crate-metadata.json"
             expected = os.path.join(SIBLINGS, "box-fixtures/expected", name)
@@ -135,6 +135,14 @@ class SouvTests(unittest.TestCase):
                     f.write(made)
             with self.subTest(name), open(expected, encoding="utf-8") as f:
                 self.assertEqual(differences(json.load(f), json.loads(made)), [])
+            # The page too, byte for byte: the app's port of html.py is held to it (BoxesCore ROCrateTests).
+            page = os.path.join(SIBLINGS, "box-fixtures/expected", name.replace("metadata.json", "preview.html"))
+            made = html.export(Box(path))
+            if os.environ.get("UPDATE_FIXTURES"):
+                with open(page, "wb") as f:
+                    f.write(made)
+            with self.subTest(page), open(page, "rb") as f:
+                self.assertEqual(f.read(), made)
 
     def test_compare_jsonld_matches_by_id_and_ignores_order(self):
         a = {"@graph": [{"@id": "x", "k": [1, 2], "n": 1.0}, {"@id": "y"}]}
