@@ -18,7 +18,6 @@ XSD = "http://www.w3.org/2001/XMLSchema#"
 OWN = {
     "contentDigest": "A digest of the Box files the export was made from, so a tool can tell when the export is out of date.",
     "itemType": "The item's type exactly as the Box stores it",
-    "stars": "The author's rating of the item.",
     "edgeType": "The relation's type or types exactly as the Box stores them",
     "emoji": "The emoji shown with the word.",
     "required": "Every member of the domain class must have a value.",
@@ -249,7 +248,6 @@ def graph(box):
         add(e, "dateModified", meta.get("modified"))
         add(e, "keywords", one(meta.get("tags") or []))
         add(e, "url", link_url(box, item))
-        add(e, "stars", meta.get("stars"))
         picture = (meta.get("picture") or {}).get("item")
         add(e, "image", ref(urn(picture)) if picture and uid(picture) in box.items else None)
         for key in ("width", "height"):

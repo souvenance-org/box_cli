@@ -292,7 +292,7 @@ class SouvTests(unittest.TestCase):
             change(data)
             with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False)
-        edit("Jupiter.record.json.meta.json", lambda d: (d.update(stars=4), d["properties"].update(Diameter=142984)))
+        edit("Jupiter.record.json.meta.json", lambda d: (d.update(tags=["sample", "gas giant"]), d["properties"].update(Diameter=142984)))
         edit("memory.json", lambda d: d.update(license="All rights reserved", exportedAt="2030-01-01T00:00:00Z"))
         edit("relation-labels.json", lambda rows: rows[0].update(label="circles"))
         with open(os.path.join(folder, "Moon.md"), "a", encoding="utf-8") as f:
@@ -310,7 +310,7 @@ class SouvTests(unittest.TestCase):
         found = {(c["kind"], c["change"], c["title"]): c["fields"] for c in changes}
         self.assertEqual(found[("box", "changed", "Box maker sample")],
                          {"license": ["https://creativecommons.org/licenses/by/4.0/", "All rights reserved"]})
-        self.assertEqual(found[("item", "changed", "Jupiter")], {"stars": [5, 4], "property Diameter": [139820, 142984]})
+        self.assertEqual(found[("item", "changed", "Jupiter")], {"tags": [["sample"], ["sample", "gas giant"]], "property Diameter": [139820, 142984]})
         self.assertEqual(list(found[("item", "changed", "Moon")]), ["file"])
         self.assertIn(("item", "added", "Saturn"), found)
         self.assertEqual([k for k in found if k[0] == "word"][0][1:], ("changed", "circles"))

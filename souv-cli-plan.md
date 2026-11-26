@@ -403,7 +403,6 @@ The two export files are not listed in `hasPart`.
 | `dateCreated`, `dateModified` | `created`, `modified` |
 | `keywords` | `tags` |
 | `url` | `originalURL`; for a link without one, the URL in the `.webloc` |
-| `stars` | `stars` |
 | `image` | `picture.item`, as a reference to the image item |
 | `width`, `height` | `media` |
 | `startDate`, `endDate` | `DTSTART`, `DTEND` of an event's `.ics`, as ISO 8601 |
@@ -414,7 +413,7 @@ The two export files are not listed in `hasPart`.
 | `additionalProperty` | a value whose label has no row: `{"@type": "PropertyValue", "name", "value"}` |
 | one key per relation | see "Relation" below |
 
-Sidecar fields `circle` and `actions` are not exported; `sourceApp` is provenance, below.
+Sidecar fields `circle`, `actions` and `stars` (an old favourite) are not exported; `sourceApp` is provenance, below.
 
 **Relation word and value property**
 
@@ -489,7 +488,7 @@ vocabulary's terms as a fixed block, generated from the same table as `context.j
 ```json
 {"@id": "urn:uuid:3ae54573-ab55-5f16-8ac0-6aa6eb1d3182",
  "@type": ["Thing", "urn:uuid:4cfc95f5-5330-5c65-ab41-7cda78e484e5"],
- "itemType": "record", "name": "Jupiter", "stars": 5, "keywords": "sample",
+ "itemType": "record", "name": "Jupiter", "keywords": "sample",
  "dateCreated": "2026-11-24T12:00:00Z", "dateModified": "2026-11-24T12:00:00Z",
  "image": {"@id": "urn:uuid:ad70599b-a7d2-5d68-917e-5ec623d56c51"},
  "citation": {"@id": "urn:uuid:cc9a758a-4c2f-57f6-8cd9-8162b7db57eb"},
@@ -527,7 +526,7 @@ to a standard or vocabulary term.
 
 ### 6.4 What the export does not carry
 
-- Sidecar fields `circle` and `actions`.
+- Sidecar fields `circle`, `actions` and `stars`.
 - The `emoji`, `label` and `inverse` copied onto each relation, when the word's row has them.
 - The fields of a `.vcf` beyond the title, and of an `.ics` beyond start and end.
 - Anything in a Box the tool does not know. It stays in the Box files and is not lost, only not exported.

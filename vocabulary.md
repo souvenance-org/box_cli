@@ -38,7 +38,6 @@ RO-Crate asks of ad-hoc terms. The context maps `owl` to `http://www.w3.org/2002
 | Term | Value | Meaning |
 |---|---|---|
 | `itemType` | text | The item's type exactly as the Box stores it: `note`, `link`, `person`, `event`, `place`, `record`, `data`, `image`, or a newer one. |
-| `stars` | integer 1–5 | The author's rating of the item. |
 
 ### On a Relation
 
@@ -145,6 +144,6 @@ kept in `itemType`.
 1. *Answered by `box-fixtures/Format.md` §6:* the meaning of `with_person` and the direction of `is_source_for`.
 2. *Decided (Bas, 2026-11-26):* no own classes for a Box's words and properties: `owl:ObjectProperty` and
    `owl:DatatypeProperty` (section 1), replacing the working names `RelationWord` and `ValueProperty`.
-3. *Decided (Bas, 2026-11-26):* sidecar fields `circle` (reserved, no meaning yet) and `actions` (app behaviour)
-   have no term and the export leaves them out; they stay in the Box files. `sourceApp` is exported as provenance
+3. *Decided (Bas, 2026-11-26):* sidecar fields `circle` (reserved, no meaning yet), `actions` (app behaviour) and
+   `stars` (an old favourite the app no longer gives, `Format.md` §4) have no term and the export leaves them out; they stay in the Box files. `sourceApp` is exported as provenance
    with standard terms only (section 4), no term of its own.
