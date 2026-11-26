@@ -20,8 +20,11 @@ their own ids.
 |---|---|---|
 | `Box` | A Souvenance Box: items, the relations between them, and the words and properties its author defined. Added as a second type on the RO-Crate root dataset. | `schema:Dataset` |
 | `Relation` | One relation between two items. It has its own id and date, and may carry a note and property values. | `rdf:Statement` |
-| `RelationWord` | A word a Box defines to name a kind of relation, such as "orbits". It has a label, an inverse label, an emoji, and optionally a domain and a range. | `rdf:Property` |
-| `ValueProperty` | A typed value that members of a class, or relations made with a word, can carry, such as "Diameter" in km. | `rdf:Property` |
+
+The words and properties an author defines in a Box take OWL's classes, as the app's OWL export does: a relation
+word, such as "orbits", is an `owl:ObjectProperty`; a typed value that members of a class, or relations made with
+a word, can carry, such as "Diameter" in km, is an `owl:DatatypeProperty`. Both are also `rdf:Property`, as
+RO-Crate asks of ad-hoc terms. The context maps `owl` to `http://www.w3.org/2002/07/owl#`.
 
 ## 2. Properties
 
@@ -46,22 +49,22 @@ their own ids.
 | Term | Maps to | Meaning |
 |---|---|---|
 | `from` | `rdf:subject` | The item the relation starts at. |
-| `word` | `rdf:predicate` | The relation word: a `RelationWord` of this Box, or one of the built-in words in section 3. |
+| `word` | `rdf:predicate` | The relation word: a relation word of this Box, or one of the built-in words in section 3. |
 | `to` | `rdf:object` | The item the relation points to. |
 | `edgeType` | own term, text | The relation's type or types exactly as the Box stores them, such as `related` or `at_place`. Kept so nothing is lost when a newer app writes a type this vocabulary does not know. |
 
 `from`, `word` and `to` are friendly names for the three standard RDF reification terms, so tools that know
 `rdf:Statement` understand a `Relation` without knowing Souvenance.
 
-### On a RelationWord or ValueProperty
+### On a relation word or a value property
 
 | Term | Value | On | Meaning |
 |---|---|---|---|
-| `inverseLabel` | text | RelationWord | How the relation reads from the other end: "is orbited by". |
+| `inverseLabel` | text | relation word | How the relation reads from the other end: "is orbited by". |
 | `emoji` | text | both | The emoji shown with the word. |
-| `valueType` | text | ValueProperty | One of `text`, `integer`, `number`, `date`, `yes_no`. |
-| `required` | true/false | ValueProperty | Every member of the domain class must have a value. |
-| `preset` | any | ValueProperty | The value a new member starts with. |
+| `valueType` | text | value property | One of `text`, `integer`, `number`, `date`, `yes_no`. |
+| `required` | true/false | value property | Every member of the domain class must have a value. |
+| `preset` | any | value property | The value a new member starts with. |
 
 ## 3. Built-in relation words
 
@@ -81,7 +84,7 @@ exact standard equivalent and use it. The other seven are terms of this vocabula
 | `is_source_for` | `isSourceFor` | is a source for | 🔗 |
 | `parent_of` | `parentOf` | is a parent of | 🌳 |
 
-A `RelationWord` of a Box is declared a sub-property of the built-in word it sits on (`rdfs:subPropertyOf`).
+A relation word of a Box is declared a sub-property of the built-in word it sits on (`rdfs:subPropertyOf`).
 A word with no built-in type sits on `related`.
 
 `related` and `withPerson` read the same from either end (`owl:SymmetricProperty`; `box-fixtures/Format.md` §6).
@@ -136,5 +139,8 @@ kept in `itemType`.
 ## 7. Open points
 
 1. *Answered by `box-fixtures/Format.md` §6:* the meaning of `with_person` and the direction of `is_source_for`.
-2. `ValueProperty` is a working name. `Property` would collide with schema.org's own `Property`.
-3. Sidecar fields `circle`, `actions` and `sourceApp` have no term yet, so the export leaves them out.
+2. *Decided (Bas, 2026-11-26):* no own classes for a Box's words and properties: `owl:ObjectProperty` and
+   `owl:DatatypeProperty` (section 1), replacing the working names `RelationWord` and `ValueProperty`.
+3. *Decided (Bas, 2026-11-26):* sidecar fields `circle` (reserved, no meaning yet), `actions` (app behaviour) and
+   `sourceApp` have no term and the export leaves them out; they stay in the Box files. `sourceApp` is the one to
+   add later, as provenance, if a repository asks for it: a term can be added after publishing, never renamed.

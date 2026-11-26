@@ -420,7 +420,7 @@ Sidecar fields `circle`, `actions` and `sourceApp` are not exported.
 | Property | From |
 |---|---|
 | `@id` | `urn:uuid:` + row id |
-| `@type` | `["rdf:Property", "RelationWord"]` or `["rdf:Property", "ValueProperty"]` |
+| `@type` | `["rdf:Property", "owl:ObjectProperty"]` or `["rdf:Property", "owl:DatatypeProperty"]` |
 | `name`, `rdfs:label` | `label` |
 | `emoji` | `emoji`, when not empty |
 | `inverseLabel` | `inverse` |
@@ -499,7 +499,7 @@ vocabulary's terms as a fixed block, generated from the same table as `context.j
  "uuid:89d7c1e3-a992-555e-8faa-7744442c1832": 4200}
 
 {"@id": "urn:uuid:a0e991dd-3be8-53d9-969d-a41285de492b",
- "@type": ["rdf:Property", "RelationWord"], "name": "visited", "rdfs:label": "visited",
+ "@type": ["rdf:Property", "owl:ObjectProperty"], "name": "visited", "rdfs:label": "visited",
  "emoji": "🚀", "inverseLabel": "was visited by",
  "rdfs:domain": {"@id": "urn:uuid:3bf9b20d-605e-5b52-8ab1-b906719e16fd"},
  "rdfs:range": {"@id": "urn:uuid:e585e3cd-b29f-5259-a90f-989c27454038"},

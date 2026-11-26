@@ -2,13 +2,12 @@
   "@context": {
     "Box": "https://w3id.org/souvenance/ns#Box",
     "Relation": "https://w3id.org/souvenance/ns#Relation",
-    "RelationWord": "https://w3id.org/souvenance/ns#RelationWord",
-    "ValueProperty": "https://w3id.org/souvenance/ns#ValueProperty",
 
     "from": "http://www.w3.org/1999/02/22-rdf-syntax-ns#subject",
     "word": "http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate",
     "to": "http://www.w3.org/1999/02/22-rdf-syntax-ns#object",
     "uuid": "urn:uuid:",
+    "owl": "http://www.w3.org/2002/07/owl#",
 
     "madeBy": "https://w3id.org/souvenance/ns#madeBy",
     "formatVersion": "https://w3id.org/souvenance/ns#formatVersion",

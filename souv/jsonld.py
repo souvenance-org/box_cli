@@ -7,6 +7,7 @@ from .box import STUBS, types, uid
 
 NS = "https://w3id.org/souvenance/ns#"
 RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+OWL = "http://www.w3.org/2002/07/owl#"
 CRATE = "https://w3id.org/ro/crate/1.3"
 
 # The vocabulary, one table: context.jsonld and the definitions in every export are this, and tests say so.
@@ -14,8 +15,6 @@ CRATE = "https://w3id.org/ro/crate/1.3"
 OWN = {
     "Box": "A Souvenance Box: items, the relations between them, and the words and properties its author defined.",
     "Relation": "One relation between two items. It has its own id and date, and may carry a note and property values.",
-    "RelationWord": "A word a Box defines to name a kind of relation, such as \"orbits\".",
-    "ValueProperty": "A typed value that members of a class, or relations made with a word, can carry, such as \"Diameter\" in km.",
     "madeBy": "Who made the Box (`madeBy` in `memory.json`).",
     "formatVersion": "The highest `schemaVersion` found in the Box's sidecars and relations.",
     "contentDigest": "A digest of the Box files the export was made from, so a tool can tell when the export is out of date.",
@@ -36,10 +35,11 @@ OWN = {
     "isSourceFor": "is a source for",
     "parentOf": "is a parent of",
 }
-KIND_OF = {"Box": "http://schema.org/Dataset", "Relation": RDF + "Statement",
-           "RelationWord": RDF + "Property", "ValueProperty": RDF + "Property"}
+KIND_OF = {"Box": "http://schema.org/Dataset", "Relation": RDF + "Statement"}
+# Built-in words that read the same from either end (Format.md §6), as the app's OWL export says too.
+SYMMETRIC = {"related", "withPerson"}
 CONTEXT = {**{term: NS + term for term in OWN},
-           "from": RDF + "subject", "word": RDF + "predicate", "to": RDF + "object", "uuid": "urn:uuid:"}
+           "from": RDF + "subject", "word": RDF + "predicate", "to": RDF + "object", "uuid": "urn:uuid:", "owl": OWL}
 
 SCHEMA_TYPE = {"note": "NoteDigitalDocument", "link": "WebPage", "person": "Person", "event": "Event",
                "place": "Place", "image": "ImageObject", "data": "SpreadsheetDigitalDocument"}
@@ -145,7 +145,8 @@ def property_values(box, entity, properties):
 def definitions():
     """The vocabulary's own terms, as RO-Crate asks for terms outside its context."""
     for term, meaning in OWN.items():
-        e = {"@id": NS + term, "@type": "rdfs:Class" if term in KIND_OF else "rdf:Property",
+        kind = "rdfs:Class" if term in KIND_OF else ["rdf:Property", "owl:SymmetricProperty"] if term in SYMMETRIC else "rdf:Property"
+        e = {"@id": NS + term, "@type": kind,
              "rdfs:label": term, "rdfs:comment": meaning}
         add(e, "rdfs:subClassOf", ref(KIND_OF[term]) if term in KIND_OF else None)
         yield e
@@ -167,7 +168,7 @@ def graph(box):
     words = []
     for row in box.rows.values():
         prop = "value" in row
-        e = {"@id": urn(row["id"]), "@type": ["rdf:Property", "ValueProperty" if prop else "RelationWord"]}
+        e = {"@id": urn(row["id"]), "@type": ["rdf:Property", "owl:DatatypeProperty" if prop else "owl:ObjectProperty"]}
         add(e, "name", row.get("label"))
         add(e, "rdfs:label", row.get("label"))
         add(e, "emoji", row.get("emoji"))
