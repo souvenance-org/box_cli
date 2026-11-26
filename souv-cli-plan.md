@@ -383,7 +383,7 @@ General form:
 | `description` | "A Souvenance Box with N items and M relations." |
 | `datePublished` | `exportedAt` |
 | `license` | `memory.json` license, when present: a reference when it is a URL, else the text |
-| `madeBy` | `madeBy`, when present |
+| `author` | the sender, when `memory.json` has `madeBy`, `email` or `orcid`: a `Person` with `name` and `email`, its `@id` the ORCID iD or `#author` (Bas, 2026-11-26; was the own term `madeBy`) |
 | `formatVersion` | highest `schemaVersion` in the Box |
 | `contentDigest` | see 6.5 |
 | `hasPart` | the File entities |

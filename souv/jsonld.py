@@ -15,7 +15,6 @@ CRATE = "https://w3id.org/ro/crate/1.3"
 OWN = {
     "Box": "A Souvenance Box: items, the relations between them, and the words and properties its author defined.",
     "Relation": "One relation between two items. It has its own id and date, and may carry a note and property values.",
-    "madeBy": "Who made the Box (`madeBy` in `memory.json`).",
     "formatVersion": "The highest `schemaVersion` found in the Box's sidecars and relations.",
     "contentDigest": "A digest of the Box files the export was made from, so a tool can tell when the export is out of date.",
     "itemType": "The item's type exactly as the Box stores it",
@@ -188,7 +187,14 @@ def graph(box):
     add(root, "datePublished", memory.get("exportedAt"))
     license = memory.get("license")
     add(root, "license", ref(license) if re.match(r"https?://", str(license)) else license)
-    add(root, "madeBy", memory.get("madeBy"))
+    # The sender as schema.org's author: their ORCID iD names them when they gave one. Their word, not checked.
+    author = None
+    if memory.get("madeBy") or memory.get("email") or memory.get("orcid"):
+        orcid = str(memory.get("orcid") or "")
+        author = {"@id": orcid if orcid.startswith("https://orcid.org/") else "#author", "@type": "Person"}
+        add(author, "name", memory.get("madeBy"))
+        add(author, "email", memory.get("email"))
+        add(root, "author", ref(author["@id"]))
     add(root, "formatVersion", box.format_version())
     add(root, "contentDigest", box.digest())
 
@@ -280,7 +286,7 @@ def graph(box):
     made = by_id(provenance(box))
     # RO-Crate asks that the root mention each action.
     add(root, "mentions", [ref(e["@id"]) for e in made if e["@type"] == "CreateAction"])
-    return [descriptor, root] + by_id(definitions()) + by_id(words) + by_id(items.values()) + by_id(geos) + by_id(relations) + by_id(files) + made
+    return [descriptor, root] + ([author] if author else []) + by_id(definitions()) + by_id(words) + by_id(items.values()) + by_id(geos) + by_id(relations) + by_id(files) + made
 
 
 def export(box):

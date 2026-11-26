@@ -85,6 +85,17 @@ class SouvTests(unittest.TestCase):
                 root = json.loads(jsonld.export(Box(self.box({"memory.json": memory}))))["@graph"][1]
                 self.assertEqual(root.get("license"), written)
 
+    def test_the_sender_is_the_crates_author(self):
+        def graph(**memory):
+            return {e["@id"]: e for e in json.loads(jsonld.export(Box(self.box({"memory.json": {"id": "B0", "name": "Box", **memory}}))))["@graph"]}
+        orcid = "https://orcid.org/0000-0002-1825-0097"
+        g = graph(madeBy="Anna", email="anna@example.org", orcid=orcid)
+        self.assertEqual(g["./"]["author"], {"@id": orcid})
+        self.assertEqual(g[orcid], {"@id": orcid, "@type": "Person", "name": "Anna", "email": "anna@example.org"})
+        self.assertEqual(graph(madeBy="Anna", orcid="0000-0002-1825-0097")["./"]["author"], {"@id": "#author"},
+                         "an iD not written as its URL names nobody")
+        self.assertNotIn("author", graph()["./"])
+
     def test_the_context_file_is_the_table(self):
         with open(os.path.join(HERE, "..", "context.jsonld"), encoding="utf-8") as f:
             self.assertEqual(json.load(f)["@context"], jsonld.CONTEXT)

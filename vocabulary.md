@@ -32,7 +32,6 @@ RO-Crate asks of ad-hoc terms. The context maps `owl` to `http://www.w3.org/2002
 
 | Term | Value | Meaning |
 |---|---|---|
-| `madeBy` | text | Who made the Box (`madeBy` in `memory.json`). |
 | `formatVersion` | integer | The highest `schemaVersion` found in the Box's sidecars and relations. |
 | `contentDigest` | text | A digest of the Box files the export was made from, so a tool can tell when the export is out of date. Form: `sha256:<hex>`. |
 
@@ -111,6 +110,7 @@ Nothing below is new. It is listed so the whole mapping is in one place.
 | A file of the Box and the item it holds | RO-Crate `File` with `schema:about` |
 | Box id | `schema:identifier` |
 | Box export date | `schema:datePublished` |
+| Who sent the Box (`madeBy`, `email`, `orcid` in `memory.json`) | `schema:author`, a `schema:Person` with `schema:name` and `schema:email`, named by its ORCID iD when there is one (else `#author`); the sender's word, not checked |
 | How items came in (`sourceApp`) | `schema:CreateAction` with `schema:result` (the items) and `schema:instrument` (the app, a `schema:CreativeWork` with `schema:sameAs` its Wikidata item), mentioned by the root (`schema:mentions`) |
 
 Item types map to: `note` → `schema:NoteDigitalDocument`, `link` → `schema:WebPage`, `person` →

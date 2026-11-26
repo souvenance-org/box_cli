@@ -9,7 +9,6 @@
     "uuid": "urn:uuid:",
     "owl": "http://www.w3.org/2002/07/owl#",
 
-    "madeBy": "https://w3id.org/souvenance/ns#madeBy",
     "formatVersion": "https://w3id.org/souvenance/ns#formatVersion",
     "contentDigest": "https://w3id.org/souvenance/ns#contentDigest",
 
