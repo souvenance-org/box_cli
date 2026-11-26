@@ -96,7 +96,7 @@ def check(mem, severity, work):
     chrome = CHROME if os.path.exists(CHROME) else shutil.which("google-chrome") or shutil.which("chromium")
     if chrome:
         # The page from file://, as someone double-clicking it would see it once its scripts have run.
-        page = "file://" + urllib.parse.quote(os.path.join(folder, "ro-crate-preview.html"))
+        page = "file://" + urllib.parse.quote(os.path.join(folder, "index.html"))
         dom = subprocess.run([chrome, "--headless=new", "--disable-gpu", "--virtual-time-budget=5000", "--dump-dom", page],
                              capture_output=True, text=True).stdout
         ran = 'class="sv"' in dom and dom.count('role="tab"') == 3 and "sv-error" not in dom

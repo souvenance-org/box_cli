@@ -63,8 +63,9 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
   One viewer, two ways in, both from `file://` and `http(s)://`:
   - `souv export` and `pack` put it in every Box: `ro-crate-preview_files/` holds `model.js`, `viewer.js`,
     `viewer.css` and `box.js` (the Box's text files as data: a page from `file://` may load a script beside it but
-    not fetch a file). `ro-crate-preview.html` stays the page without JavaScript (UC1), and the viewer takes over
-    where scripts run. RO-Crate keeps that folder for the preview; the digest leaves it out (6.5).
+    not fetch a file), and `index.html` at the Box's top is the viewer's page, known by its mark (`box.VIEWER_MARK`;
+    Bas, 2026-11-26). `ro-crate-preview.html` is the page without JavaScript (UC1), with no script at all. A Box with an
+    `index.html` of its own keeps it, as an item, and gets no viewer. The digest leaves the viewer out (6.5).
   - `souv viewer DIR` writes the standalone page, `index.html`, that opens a dropped `.mem` or a picked folder in the
     browser (its own zip reader over `DecompressionStream`), or `?box=<url>` on a website. It is on the website at
     `Website/souvenance/viewer/`, where `?box=../research/apollo.mem` opens the research page's Box.

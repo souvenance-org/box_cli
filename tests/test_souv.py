@@ -13,6 +13,7 @@ import unittest
 import zipfile
 
 from souv import diff, html, jsonld, validate
+from souv import box as box_module
 from souv.box import EXPORT, Box, uid
 from souv.cli import main
 
@@ -152,7 +153,7 @@ class SouvTests(unittest.TestCase):
             self.assertEqual(f.read(), first)
         after = {i.filename: (i.CRC, i.compress_type) for i in zipfile.ZipFile(mem).infolist()}
         self.assertEqual({k: v for k, v in after.items() if k in before}, before)
-        self.assertEqual(len(after), len(before) + 2 + 4)     # the page, the JSON-LD, and the viewer's four files
+        self.assertEqual(len(after), len(before) + 2 + 5)     # the page, the JSON-LD, index.html and the viewer's four files
         self.assertEqual(Box(mem).export_state(), "current")
         self.assertEqual(main(["validate", mem]), 0)
 
@@ -161,7 +162,7 @@ class SouvTests(unittest.TestCase):
         before = Box(mem).names
         self.assertIn("Spanish–American War.ics", before)
         self.assertEqual(main(["export", mem, "--in-place"]), 0)
-        viewer = [html.VIEWER + n for n in ("box.js",) + html.VIEWER_FILES]
+        viewer = ["index.html"] + [html.VIEWER + n for n in ("box.js",) + html.VIEWER_FILES]
         self.assertEqual(sorted(set(Box(mem).names) - set(before)), sorted(list(EXPORT) + viewer))
 
     def test_a_folder_and_its_package_have_one_digest(self):
@@ -210,9 +211,8 @@ class SouvTests(unittest.TestCase):
             "r.rtf.meta.json": {"id": "A3", "type": "note", "title": "r"},
         })
         page = html.export(Box(folder)).decode()
-        # The only scripts are the viewer's own, from beside the page; the Box's stay text.
-        self.assertEqual(re.findall(r"<script[^>]*>", page),
-                         [f'<script src="ro-crate-preview_files/{n}">' for n in ("box.js", "model.js", "viewer.js")])
+        # No script at all: the viewer is index.html beside it; the Box's own stay text.
+        self.assertNotIn("<script", page)
         self.assertIn("&lt;script&gt;alert(2)&lt;/script&gt;", page)
         self.assertNotIn("<img src=x", page)
         self.assertNotIn('href="javascript', page)
@@ -437,7 +437,8 @@ class SouvTests(unittest.TestCase):
 
     def test_the_export_carries_the_viewer_and_the_boxs_text(self):
         made = dict(html.viewer_files(Box(SAMPLE)))
-        self.assertEqual(sorted(made), sorted(html.VIEWER + n for n in ("box.js",) + html.VIEWER_FILES))
+        self.assertEqual(sorted(made), sorted(["index.html"] + [html.VIEWER + n for n in ("box.js",) + html.VIEWER_FILES]))
+        self.assertIn(box_module.VIEWER_MARK, made["index.html"].decode())
         source = made[html.VIEWER + "box.js"].decode()
         self.assertTrue(source.startswith("window.SOUV_BOX = ") and source.endswith(";\n"))
         data = json.loads(source[len("window.SOUV_BOX = "):-2])
@@ -449,6 +450,15 @@ class SouvTests(unittest.TestCase):
         out = os.path.join(self.tmp, "site")
         self.assertEqual(self.run_quiet("viewer", out)[0], 0)
         self.assertEqual(sorted(os.listdir(out)), sorted(("index.html",) + html.VIEWER_FILES))
+
+    def test_a_boxs_own_index_html_is_kept(self):
+        folder = self.box({"index.html": "<p>My page</p>", "index.html.meta.json": {"id": "A1", "type": "file", "title": "My page"}})
+        box = Box(folder)
+        self.assertIn("A1", box.items, "an index.html without the viewer's mark is the Box's")
+        self.assertEqual(html.viewer_files(box), {}, "and no viewer is written over it")
+        self.assertEqual(main(["export", folder, "--in-place"]), 0)
+        with open(os.path.join(folder, "index.html"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "<p>My page</p>")
 
     @unittest.skipUnless(shutil.which("node"), "the viewer's model is tested with Node")
     def test_the_viewer_model_in_node(self):

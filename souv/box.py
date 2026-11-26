@@ -11,6 +11,9 @@ import zipfile
 
 INDEX = {"memory.json", "relations.jsonl", "relation-labels.json", "stack.json", "film.json", "deck.json"}
 EXPORT = ("ro-crate-metadata.json", "ro-crate-preview.html")
+# The viewer's page at the Box's top, known by its mark: a Box's own index.html (a saved web page) stays an item.
+VIEWER_PAGE = "index.html"
+VIEWER_MARK = '<meta name="generator" content="Souvenance Box viewer">'
 SIDECAR = ".meta.json"
 STUBS = (".place.json", ".record.json")
 # shortcut: the app's limits (Format.md §10 rule 1) are fixed here, add a flag when someone needs more
@@ -85,6 +88,10 @@ class Box:
         with open(os.path.join(self.path, name), "rb") as f:
             return f.read()
 
+    def is_viewer(self, name):
+        """Whether the file is the viewer page the export made, not the Box's own."""
+        return name == VIEWER_PAGE and VIEWER_MARK.encode() in self.read(name)[:2048]
+
     def modified(self, name):
         """When the file last changed, as a POSIX time; a zip entry's local date as written."""
         if self._zip:
@@ -108,7 +115,7 @@ class Box:
         self.items, self.content = {}, []     # id → item; every content file, with or without a sidecar
         for name in self.names:
             base = name.rsplit("/", 1)[-1]
-            if base in INDEX or base in EXPORT or name.startswith("ro-crate-preview_files/"):
+            if base in INDEX or base in EXPORT or name.startswith("ro-crate-preview_files/") or self.is_viewer(name):
                 continue
             if name.endswith(SIDECAR):
                 if name[:-len(SIDECAR)] not in names:
@@ -184,7 +191,7 @@ class Box:
         """The content digest of plan 6.5, the same for a .mem and its unpacked folder."""
         lines = []
         for name in self.names:
-            if name in EXPORT or name.startswith("ro-crate-preview_files/"):
+            if name in EXPORT or name.startswith("ro-crate-preview_files/") or self.is_viewer(name):
                 continue
             path = unicodedata.normalize("NFC", name)
             lines.append((path.encode("utf-8"), hashlib.sha256(self.read(name)).hexdigest()))

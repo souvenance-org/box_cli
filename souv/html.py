@@ -1,8 +1,8 @@
-"""A Box as one HTML page for people (plan 4.4): no network, and a Box is untrusted input.
+"""A Box as HTML pages for people (plan 4.4): no network, and a Box is untrusted input.
 
-The page reads without JavaScript. With it, the viewer in ro-crate-preview_files/ (souv/viewer) takes over and shows
-the same Box as Records, Connect and Data. Every piece of text from the Box passes through esc(); the renderers below
-only ever add their own tags.
+ro-crate-preview.html reads without JavaScript. index.html beside it is the viewer (souv/viewer, its files in
+ro-crate-preview_files/), which shows the same Box as Records, Connect and Data (Bas, 2026-11-26). Every piece of text
+from the Box passes through esc(); the renderers below only ever add their own tags.
 """
 import csv
 import importlib.resources
@@ -11,7 +11,7 @@ import json
 import re
 from html import escape as esc
 
-from .box import STUBS, types, uid
+from .box import STUBS, VIEWER_MARK, VIEWER_PAGE, types, uid
 from .jsonld import file_id, ics_dates, link_url
 
 VIEWER = "ro-crate-preview_files/"
@@ -348,28 +348,51 @@ def export(box):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: blob: data:; style-src 'self' file: 'unsafe-inline'; script-src 'self' file:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'unsafe-inline'">
 <title>{esc(name)}</title>
 <style>{CSS}</style>
-<link rel="stylesheet" href="{VIEWER}viewer.css">
 </head>
 <body>
 <header><h1>{esc(name)}</h1><p class="meta">{" · ".join(f for f in facts if f)}</p>
 <nav>{"".join(f'<a href="#{k}">{h}</a>' for k, h, _ in sections)}</nav></header>
 <main>
 {"".join(f'<section id="{k}"><h2>{h}</h2>{content}</section>' + chr(10) for k, h, content in sections)}</main>
-<script src="{VIEWER}box.js"></script>
-<script src="{VIEWER}model.js"></script>
-<script src="{VIEWER}viewer.js"></script>
 </body>
 </html>
 """
     return page.encode("utf-8")
 
 
+def index_page(box):
+    """The viewer as the Box's index.html: a double-click in the unpacked Box opens it, with its data from box.js."""
+    name = esc(box.memory.get("name") or box.root_name)
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{VIEWER_MARK}
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: blob: data:">
+<title>{name}</title>
+<link rel="stylesheet" href="{VIEWER}viewer.css">
+</head>
+<body>
+<noscript><p>The Box viewer needs JavaScript. Without it, open <a href="ro-crate-preview.html">ro-crate-preview.html</a>.</p></noscript>
+<script src="{VIEWER}box.js"></script>
+<script src="{VIEWER}model.js"></script>
+<script src="{VIEWER}viewer.js"></script>
+</body>
+</html>
+""".encode("utf-8")
+
+
 def viewer_files(box):
-    """The viewer and the Box's data, as files under ro-crate-preview_files/ beside the page."""
-    names = [n for n in box.names if not n.startswith(VIEWER) and n.rsplit("/", 1)[-1] not in ("ro-crate-metadata.json", "ro-crate-preview.html")]
+    """The viewer: index.html, and the Box's data and the viewer's files under ro-crate-preview_files/. None when the
+    Box has an index.html of its own, which is the Box's, not ours to replace."""
+    if VIEWER_PAGE in box.names and not box.is_viewer(VIEWER_PAGE):
+        return {}
+    names = [n for n in box.names if not n.startswith(VIEWER) and not box.is_viewer(n)
+             and n.rsplit("/", 1)[-1] not in ("ro-crate-metadata.json", "ro-crate-preview.html")]
     text = {}
     for name in names:
         if name.rsplit(".", 1)[-1].lower() in TEXT:
@@ -378,7 +401,8 @@ def viewer_files(box):
             except UnicodeDecodeError:
                 pass        # a binary plist .webloc: the viewer does without it
     data = {"name": box.memory.get("name") or box.root_name, "names": names, "text": text}
-    made = {VIEWER + "box.js": ("window.SOUV_BOX = " + json.dumps(data, ensure_ascii=False, sort_keys=True) + ";\n").encode("utf-8")}
+    made = {VIEWER_PAGE: index_page(box),
+            VIEWER + "box.js": ("window.SOUV_BOX = " + json.dumps(data, ensure_ascii=False, sort_keys=True) + ";\n").encode("utf-8")}
     viewer = importlib.resources.files("souv") / "viewer"
     made.update({VIEWER + name: (viewer / name).read_bytes() for name in VIEWER_FILES})
     return made

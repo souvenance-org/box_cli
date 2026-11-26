@@ -190,9 +190,9 @@ def exported(box):
     return {EXPORT[0]: jsonld.export(box), EXPORT[1]: html.export(box), **html.viewer_files(box)}
 
 
-def derived(name):
+def derived(box, name):
     """A file the export makes, and replaces as a whole: never part of the Box itself."""
-    return name in EXPORT or name.startswith(html.VIEWER)
+    return name in EXPORT or name.startswith(html.VIEWER) or box.is_viewer(name)
 
 
 def export(args):
@@ -208,7 +208,7 @@ def export(args):
         partial = args.box + ".partial"
         with zipfile.ZipFile(args.box) as old, zipfile.ZipFile(partial, "w") as new:
             for entry in old.infolist():
-                if not (entry_name(entry).startswith(box.prefix) and derived(entry_name(entry)[len(box.prefix):])):
+                if not (entry_name(entry).startswith(box.prefix) and derived(box, entry_name(entry)[len(box.prefix):])):
                     new.writestr(entry, old.read(entry))
             for name, data in made.items():
                 # A fixed date, so exporting twice gives the same file.
@@ -252,7 +252,7 @@ def pack(args):
     try:
         with zipfile.ZipFile(partial, "w") as z:
             for name in box.names:
-                if not (made and derived(name)):
+                if not (made and derived(box, name)):
                     when = max(time.localtime(box.modified(name))[:6], (1980, 1, 1, 0, 0, 0))
                     # As build_box.py: an image does not deflate, stored it unpacks without inflating.
                     method = zipfile.ZIP_STORED if name.lower().endswith(IMAGES) else zipfile.ZIP_DEFLATED
