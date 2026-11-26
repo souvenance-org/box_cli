@@ -77,12 +77,15 @@ exact standard equivalent and use it. The other seven are terms of this vocabula
 | `at_place` | `atPlace` | is at (a place) | 📍 |
 | `at_event` | `atEvent` | is part of (an event) | 📅 |
 | `contains_person` | `containsPerson` | shows (a person) | 👤 |
-| `with_person` | `withPerson` | with (a person) — exact meaning to confirm | 🏃 |
-| `is_source_for` | `isSourceFor` | is a source for — direction to confirm | 🔗 |
+| `with_person` | `withPerson` | with (a person) | 🏃 |
+| `is_source_for` | `isSourceFor` | is a source for | 🔗 |
 | `parent_of` | `parentOf` | is a parent of | 🌳 |
 
 A `RelationWord` of a Box is declared a sub-property of the built-in word it sits on (`rdfs:subPropertyOf`).
 A word with no built-in type sits on `related`.
+
+`related` and `withPerson` read the same from either end (`owl:SymmetricProperty`; `box-fixtures/Format.md` §6).
+The app's OWL export (`Design/Ontology.md`) names these words by the same terms.
 
 ## 4. Standard terms reused
 
@@ -132,6 +135,6 @@ kept in `itemType`.
 
 ## 7. Open points
 
-1. Confirm the meaning of `with_person` and the direction of `is_source_for`.
+1. *Answered by `box-fixtures/Format.md` §6:* the meaning of `with_person` and the direction of `is_source_for`.
 2. `ValueProperty` is a working name. `Property` would collide with schema.org's own `Property`.
 3. Sidecar fields `circle`, `actions` and `sourceApp` have no term yet, so the export leaves them out.
