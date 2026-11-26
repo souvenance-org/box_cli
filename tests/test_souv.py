@@ -88,7 +88,7 @@ class SouvTests(unittest.TestCase):
 
     def test_the_license_in_memory_json_is_the_crates(self):
         for license, written in [("https://creativecommons.org/licenses/by/4.0/", {"@id": "https://creativecommons.org/licenses/by/4.0/"}),
-                                 ("All rights reserved", "All rights reserved"), (None, None)]:
+                                 ("Ask me first.", "Ask me first."), (None, {"@id": "#all-rights-reserved"})]:
             with self.subTest(license):
                 memory = {"id": "B0", "name": "Box", **({"license": license} if license else {})}
                 root = json.loads(jsonld.export(Box(self.box({"memory.json": memory}))))["@graph"][1]

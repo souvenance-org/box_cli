@@ -108,7 +108,7 @@ Nothing below is new. It is listed so the whole mapping is in one place.
 | A file of the Box and the item it holds | RO-Crate `File` with `schema:about` |
 | Box id | `schema:identifier`, a `schema:PropertyValue` (`propertyID` RFC 9562, `value` the `urn:uuid:`) |
 | Box export date | `schema:datePublished` |
-| The Box's license | `schema:license`: a URL is a `schema:CreativeWork` with its `name` and `description`; a sentence stays text |
+| The Box's license | `schema:license`: a URL is a `schema:CreativeWork` with its `name` and `description`; a sentence stays text; none is `#all-rights-reserved`, a `CreativeWork` named "All rights reserved" (RO-Crate requires a license) |
 | Who publishes the Box | `schema:publisher`: the sender, the same `Person` as `author`; their email also as a `schema:ContactPoint` |
 | Box format version (the highest `schemaVersion` in its files) | `schema:schemaVersion` |
 | Place reach (`radiusM`) | `schema:additionalProperty`, a `schema:PropertyValue` named `radius` with `unitCode` `MTR` (metres, UN/CEFACT) |

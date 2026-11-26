@@ -108,7 +108,7 @@ SQLite export, Windows packaging, editing a Box from the terminal.
 | D9 | The command is `souv`. `box` is already the name of Box.com's CLI. | Assumed |
 | D10 | Ids are `urn:uuid:` plus the Box's own id in lower case. Custom words and properties are JSON-LD keys by that IRI, written `uuid:` + id (a prefix in the context), not by label. | Decided (Q8) |
 | D11 | The Box's own files stay the source of truth. The export is derived and may be deleted and regenerated at any time. | Assumed |
-| D12 | The app's export and the CLI's export must be equal after JSON parsing, not byte for byte. | Assumed |
+| D12 | The app's export and the CLI's export must be equal after JSON parsing, not byte for byte. | Decided (Bas, 2026-11-26): the app has its own exporter (`ROCrate` in BoxesCore), held to the expected exports by `ROCrateTests`; a mapping change is made here first |
 
 ## 3. Use cases
 
@@ -382,7 +382,7 @@ General form:
 | `name` | `memory.json` name |
 | `description` | "A Souvenance Box with N items and M relations." |
 | `datePublished` | `exportedAt` |
-| `license` | `memory.json` license, when present: a reference when it is a URL, else the text |
+| `license` | `memory.json` license: a reference when it is a URL, else the text; none is `#all-rights-reserved` (all rights reserved, Format.md §2) |
 | `author` | the sender, when `memory.json` has `madeBy`, `email` or `orcid`: a `Person` with `name` and `email`, its `@id` the ORCID iD or `#author` (Bas, 2026-11-26; was the own term `madeBy`) |
 | `schemaVersion` | highest `schemaVersion` in the Box (was the own term `formatVersion`) |
 | `contentDigest` | see 6.5 |

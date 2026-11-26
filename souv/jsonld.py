@@ -243,8 +243,13 @@ def graph(box):
         licensed = {"@id": license, "@type": "CreativeWork", "name": name}
         add(licensed, "description", description)
         add(root, "license", ref(license))
-    else:
+    elif license:
         add(root, "license", license)
+    else:
+        # No license is all rights reserved (Format.md §2), and RO-Crate requires the root to say what its terms are.
+        licensed = {"@id": "#all-rights-reserved", "@type": "CreativeWork", "name": "All rights reserved",
+                    "description": "No license: others may look, not reuse, without asking the author."}
+        add(root, "license", ref(licensed["@id"]))
     # The sender as schema.org's author: their ORCID iD names them when they gave one. Their word, not checked.
     author = contact = None
     if memory.get("madeBy") or memory.get("email") or memory.get("orcid"):
@@ -354,7 +359,7 @@ def graph(box):
         add(e, "encodingFormat", MEDIA.get(path.rsplit(".", 1)[-1].lower()))
         add(e, "about", ref(urn(by_path[path]["id"])) if path in by_path else None)
         files.append(e)
-    add(root, "hasPart", [ref(f["@id"]) for f in sorted(files, key=lambda f: f["@id"])])
+    add(root, "hasPart", one([ref(f["@id"]) for f in sorted(files, key=lambda f: f["@id"])]))
 
     for e in items.values():
         e["@type"] = one(e["@type"])
