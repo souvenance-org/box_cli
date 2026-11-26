@@ -61,11 +61,15 @@ class SouvTests(unittest.TestCase):
         self.assertEqual(sorted(rule for rule, _, _ in found), ["W01", "W05"])
         self.assertIn("Galileo Galilei orbits Earth", found[0][2])
 
-    def test_the_sample_exports_58_entities_that_all_resolve(self):
+    def test_the_sample_exports_63_entities_that_all_resolve(self):
         graph = json.loads(jsonld.export(Box(SAMPLE)))["@graph"]
         own = [e for e in graph if e["@id"].startswith(jsonld.NS)]
-        # Plan 6.3's 56, and how its items came in: the app and the action (every item says Souvenance).
-        self.assertEqual((len(graph) - len(own), len(own)), (58, len(jsonld.OWN)))
+        # Plan 6.3's 56; how its items came in (the app and the action, every item says Souvenance); the three words'
+        # other ends as properties of their own; Padua's reach as a GeoCircle; the Souvenance profile.
+        self.assertEqual((len(graph) - len(own), len(own)), (63, len(jsonld.OWN)))
+        inverse = next(e for e in graph if e["@id"] == "urn:souvenance:inverse:a0e991dd-3be8-53d9-969d-a41285de492b")
+        self.assertEqual((inverse["rdfs:label"], inverse["owl:inverseOf"]), ("was visited by", {"@id": "urn:uuid:a0e991dd-3be8-53d9-969d-a41285de492b"}))
+        self.assertTrue(all(e.get("rdfs:range", {}).get("@id", "").startswith(jsonld.XSD) for e in graph if "owl:DatatypeProperty" in e["@type"]))
         ids = {e["@id"] for e in graph}
         self.assertEqual(len(ids), len(graph))
         loose = {r for e in graph for r in references(e)} - ids

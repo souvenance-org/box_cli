@@ -377,14 +377,14 @@ General form:
 | Property | From |
 |---|---|
 | `@id` | `./` |
-| `@type` | `["Dataset", "Box"]` |
+| `@type` | `Dataset`, with `conformsTo` the Souvenance profile, `https://w3id.org/souvenance/profile`, described in the crate as a `Profile` (Bas, 2026-11-26; was the own class `Box`) |
 | `identifier` | `urn:uuid:` + `memory.json` id |
 | `name` | `memory.json` name |
 | `description` | "A Souvenance Box with N items and M relations." |
 | `datePublished` | `exportedAt` |
 | `license` | `memory.json` license, when present: a reference when it is a URL, else the text |
 | `author` | the sender, when `memory.json` has `madeBy`, `email` or `orcid`: a `Person` with `name` and `email`, its `@id` the ORCID iD or `#author` (Bas, 2026-11-26; was the own term `madeBy`) |
-| `formatVersion` | highest `schemaVersion` in the Box |
+| `schemaVersion` | highest `schemaVersion` in the Box (was the own term `formatVersion`) |
 | `contentDigest` | see 6.5 |
 | `hasPart` | the File entities |
 | `mentions` | the provenance actions (below) |
@@ -408,7 +408,7 @@ The two export files are not listed in `hasPart`.
 | `width`, `height` | `media` |
 | `startDate`, `endDate` | `DTSTART`, `DTEND` of an event's `.ics`, as ISO 8601 |
 | `geo` | a reference to `{"@id": "#geo-<id>", "@type": "GeoCoordinates", "latitude", "longitude"}` |
-| `radius` | `place.radiusM` |
+| `geo` with a reach | a `GeoCircle` (`#area-<id>`): `geoMidpoint` the coordinates, `geoRadius` `place.radiusM` (was the own term `radius`) |
 | `rdfs:label` | `title`, for a class |
 | `uuid:<property id>` | each property value, by the row with that label. Text as a string, numbers as numbers, yes/no as true/false, dates as ISO strings. |
 | `additionalProperty` | a value whose label has no row: `{"@type": "PropertyValue", "name", "value"}` |
@@ -424,10 +424,10 @@ Sidecar fields `circle` and `actions` are not exported; `sourceApp` is provenanc
 | `@type` | `["rdf:Property", "owl:ObjectProperty"]` or `["rdf:Property", "owl:DatatypeProperty"]` |
 | `name`, `rdfs:label` | `label` |
 | `emoji` | `emoji`, when not empty |
-| `inverseLabel` | `inverse` |
+| (the other end) | `inverse` as a property of its own, `urn:souvenance:inverse:<row id>`, with `rdfs:label` and `owl:inverseOf` the word, as the app's OWL export names it (was the own term `inverseLabel`) |
 | `rdfs:domain`, `rdfs:range` | `domain`, `range`, as references |
 | `rdfs:subPropertyOf` | for a word: the built-in term for the row's `type`, or `related` |
-| `valueType`, `unitText`, `required`, `preset` | `value`, `unit`, `required`, `preset` |
+| `rdfs:range`, `unitText`, `required`, `preset` | `value` as an XML Schema type (`xsd:string`, `integer`, `decimal`, `date` or `dateTime`, `boolean`; was the own term `valueType`), `unit`, `required`, `preset` |
 
 **Relation: always both (D3)**
 
@@ -447,7 +447,7 @@ Sidecar fields `circle` and `actions` are not exported; `sourceApp` is provenanc
    | Property | From |
    |---|---|
    | `@id` | `urn:uuid:` + relation id |
-   | `@type` | `Relation` |
+   | `@type` | `rdf:Statement` (was the own class `Relation`) |
    | `from`, `to` | references to the two items |
    | `word` | a reference to the full IRI of the key above: the word's `urn:uuid:`, the namespace term, `rdf:type`, `rdfs:subClassOf` or `schema:citation` written in full |
    | `edgeType` | `types` as stored (one string, or a list) |
@@ -502,7 +502,7 @@ vocabulary's terms as a fixed block, generated from the same table as `context.j
  "itemType": "event", "name": "Juno arrives at Jupiter", "startDate": "2016-07-05T03:53:00Z",
  "uuid:a0e991dd-3be8-53d9-969d-a41285de492b": {"@id": "urn:uuid:3ae54573-ab55-5f16-8ac0-6aa6eb1d3182"}}
 
-{"@id": "urn:uuid:b8b2ded6-1580-5b3d-9185-531a41da3c66", "@type": "Relation",
+{"@id": "urn:uuid:b8b2ded6-1580-5b3d-9185-531a41da3c66", "@type": "rdf:Statement",
  "from": {"@id": "urn:uuid:e1bea35e-e0b1-5e74-8ac1-054afbb7eff1"},
  "word": {"@id": "urn:uuid:a0e991dd-3be8-53d9-969d-a41285de492b"},
  "to": {"@id": "urn:uuid:3ae54573-ab55-5f16-8ac0-6aa6eb1d3182"},
@@ -511,7 +511,7 @@ vocabulary's terms as a fixed block, generated from the same table as `context.j
 
 {"@id": "urn:uuid:a0e991dd-3be8-53d9-969d-a41285de492b",
  "@type": ["rdf:Property", "owl:ObjectProperty"], "name": "visited", "rdfs:label": "visited",
- "emoji": "🚀", "inverseLabel": "was visited by",
+ "emoji": "🚀",
  "rdfs:domain": {"@id": "urn:uuid:3bf9b20d-605e-5b52-8ab1-b906719e16fd"},
  "rdfs:range": {"@id": "urn:uuid:e585e3cd-b29f-5259-a90f-989c27454038"},
  "rdfs:subPropertyOf": {"@id": "https://w3id.org/souvenance/ns#related"}}

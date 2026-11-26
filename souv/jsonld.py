@@ -9,21 +9,18 @@ NS = "https://w3id.org/souvenance/ns#"
 RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 OWL = "http://www.w3.org/2002/07/owl#"
 CRATE = "https://w3id.org/ro/crate/1.3"
+# What a crate that is a Souvenance Box conforms to, beside RO-Crate (its rules, later its SHACL shapes).
+PROFILE = "https://w3id.org/souvenance/profile"
+XSD = "http://www.w3.org/2001/XMLSchema#"
 
 # The vocabulary, one table: context.jsonld and the definitions in every export are this, and tests say so.
 # Each meaning is as vocabulary.md words it.
 OWN = {
-    "Box": "A Souvenance Box: items, the relations between them, and the words and properties its author defined.",
-    "Relation": "One relation between two items. It has its own id and date, and may carry a note and property values.",
-    "formatVersion": "The highest `schemaVersion` found in the Box's sidecars and relations.",
     "contentDigest": "A digest of the Box files the export was made from, so a tool can tell when the export is out of date.",
     "itemType": "The item's type exactly as the Box stores it",
     "stars": "The author's rating of the item.",
-    "radius": "How far a place reaches around its coordinates.",
     "edgeType": "The relation's type or types exactly as the Box stores them",
-    "inverseLabel": "How the relation reads from the other end",
     "emoji": "The emoji shown with the word.",
-    "valueType": "One of `text`, `integer`, `number`, `date`, `yes_no`.",
     "required": "Every member of the domain class must have a value.",
     "preset": "The value a new member starts with.",
     "related": "is related to",
@@ -34,9 +31,15 @@ OWN = {
     "isSourceFor": "is a source for",
     "parentOf": "is a parent of",
 }
-KIND_OF = {"Box": "http://schema.org/Dataset", "Relation": RDF + "Statement"}
 # Built-in words that read the same from either end (Format.md §6), as the app's OWL export says too.
 SYMMETRIC = {"related", "withPerson"}
+# How a built-in word stands to a standard one, so a tool that knows only the standard still reads it (Bas, 2026-11-26).
+STANDARD = {"related": ("rdfs:subPropertyOf", "http://purl.org/dc/terms/relation"),
+            "containsPerson": ("rdfs:subPropertyOf", "http://xmlns.com/foaf/0.1/depicts"),
+            "atPlace": ("rdfs:subPropertyOf", "http://schema.org/contentLocation"),
+            "isSourceFor": ("owl:inverseOf", "http://schema.org/isBasedOn")}
+# A value property's kind as an XML Schema type, as the app's OWL export writes it; a date is a day only when every value is.
+VALUE_TYPE = {"text": "string", "integer": "integer", "number": "decimal", "yes_no": "boolean"}
 CONTEXT = {**{term: NS + term for term in OWN},
            "from": RDF + "subject", "word": RDF + "predicate", "to": RDF + "object", "uuid": "urn:uuid:", "owl": OWL}
 
@@ -168,19 +171,27 @@ def provenance(box):
         yield action
 
 
+def value_type(box, row):
+    """The XML Schema type of a value property's values (VALUE_TYPE)."""
+    if row["value"] != "date":
+        return VALUE_TYPE.get(row["value"], "string")
+    values = [p.get(row.get("label")) for p in (item["meta"].get("properties") or {} for item in box.items.values())]
+    return "date" if all(len(v) == 10 for v in values if isinstance(v, str)) else "dateTime"
+
+
 def definitions():
     """The vocabulary's own terms, as RO-Crate asks for terms outside its context."""
     for term, meaning in OWN.items():
-        kind = "rdfs:Class" if term in KIND_OF else ["rdf:Property", "owl:SymmetricProperty"] if term in SYMMETRIC else "rdf:Property"
-        e = {"@id": NS + term, "@type": kind,
+        e = {"@id": NS + term, "@type": ["rdf:Property", "owl:SymmetricProperty"] if term in SYMMETRIC else "rdf:Property",
              "rdfs:label": term, "rdfs:comment": meaning}
-        add(e, "rdfs:subClassOf", ref(KIND_OF[term]) if term in KIND_OF else None)
+        if term in STANDARD:
+            e[STANDARD[term][0]] = ref(STANDARD[term][1])
         yield e
 
 
 def graph(box):
     memory = box.memory
-    root = {"@id": "./", "@type": ["Dataset", "Box"]}
+    root = {"@id": "./", "@type": "Dataset", "conformsTo": ref(PROFILE)}
     add(root, "identifier", urn(memory["id"]) if memory.get("id") else None)
     add(root, "name", memory.get("name") or box.root_name)
     add(root, "description", f"A Souvenance Box with {len(box.items)} items and {len(box.relations)} relations.")
@@ -195,21 +206,24 @@ def graph(box):
         add(author, "name", memory.get("madeBy"))
         add(author, "email", memory.get("email"))
         add(root, "author", ref(author["@id"]))
-    add(root, "formatVersion", box.format_version())
+    add(root, "schemaVersion", box.format_version())
     add(root, "contentDigest", box.digest())
 
-    words = []
+    words, inverses = [], []
     for row in box.rows.values():
         prop = "value" in row
         e = {"@id": urn(row["id"]), "@type": ["rdf:Property", "owl:DatatypeProperty" if prop else "owl:ObjectProperty"]}
         add(e, "name", row.get("label"))
         add(e, "rdfs:label", row.get("label"))
         add(e, "emoji", row.get("emoji"))
-        add(e, "inverseLabel", row.get("inverse"))
+        if row.get("inverse") and not prop:
+            # The other end's reading is a property of its own, named as the app's OWL export names it.
+            inverses.append({"@id": "urn:souvenance:inverse:" + row["id"].lower(), "@type": ["rdf:Property", "owl:ObjectProperty"],
+                             "rdfs:label": row["inverse"], "owl:inverseOf": ref(urn(row["id"]))})
         for key in ("domain", "range"):
             add(e, "rdfs:" + key, ref(urn(row[key])) if row.get(key) else None)
         if prop:
-            add(e, "valueType", row["value"])
+            add(e, "rdfs:range", ref(XSD + value_type(box, row)))
             add(e, "unitText", row.get("unit"))
             for key in ("required", "preset"):
                 if key in row:
@@ -246,10 +260,13 @@ def graph(box):
             add(e, "endDate", end)
         place = meta.get("place") or {}
         if "lat" in place and "lng" in place:
-            geos.append({"@id": f"#geo-{i.lower()}", "@type": "GeoCoordinates",
-                         "latitude": place["lat"], "longitude": place["lng"]})
+            point = {"@id": f"#geo-{i.lower()}", "@type": "GeoCoordinates", "latitude": place["lat"], "longitude": place["lng"]}
+            geos.append(point)
+            if place.get("radiusM") is not None:
+                # A point with a reach is schema.org's circle around it.
+                geos.append({"@id": f"#area-{i.lower()}", "@type": "GeoCircle", "geoMidpoint": ref(point["@id"]),
+                             "geoRadius": place["radiusM"]})
             e["geo"] = ref(geos[-1]["@id"])
-            add(e, "radius", place.get("radiusM"))
         if i in box.classes:
             add(e, "rdfs:label", meta["title"])
         property_values(box, e, meta.get("properties"))
@@ -261,7 +278,7 @@ def graph(box):
         source, target = uid(r["from"]), r.get("to")
         if source in items and target:
             add(items[source], word, urn(target) if word == "@type" else ref(urn(target)))
-        e = {"@id": urn(r["id"]), "@type": "Relation", "from": ref(urn(r["from"])), "word": ref(iri)}
+        e = {"@id": urn(r["id"]), "@type": "rdf:Statement", "from": ref(urn(r["from"])), "word": ref(iri)}
         add(e, "to", ref(urn(target)) if target else None)
         add(e, "edgeType", one(types(r)))
         add(e, "dateCreated", r.get("created"))
@@ -286,7 +303,9 @@ def graph(box):
     made = by_id(provenance(box))
     # RO-Crate asks that the root mention each action.
     add(root, "mentions", [ref(e["@id"]) for e in made if e["@type"] == "CreateAction"])
-    return [descriptor, root] + ([author] if author else []) + by_id(definitions()) + by_id(words) + by_id(items.values()) + by_id(geos) + by_id(relations) + by_id(files) + made
+    # RO-Crate asks that the profile the root conforms to is described in the crate.
+    profile = {"@id": PROFILE, "@type": ["CreativeWork", "Profile"], "name": "Souvenance Box"}
+    return [descriptor, root, profile] + ([author] if author else []) + by_id(definitions()) + by_id(words + inverses) + by_id(items.values()) + by_id(geos) + by_id(relations) + by_id(files) + made
 
 
 def export(box):

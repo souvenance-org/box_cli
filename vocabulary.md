@@ -16,10 +16,9 @@ their own ids.
 
 ## 1. Classes
 
-| Term | Meaning | Is a kind of |
-|---|---|---|
-| `Box` | A Souvenance Box: items, the relations between them, and the words and properties its author defined. Added as a second type on the RO-Crate root dataset. | `schema:Dataset` |
-| `Relation` | One relation between two items. It has its own id and date, and may carry a note and property values. | `rdf:Statement` |
+None of its own (Bas, 2026-11-26). A Box is an RO-Crate whose root `schema:Dataset` `conformsTo` the profile
+`https://w3id.org/souvenance/profile`, described in the crate as a `Profile`: RO-Crate's own way to say what kind of
+crate it is, and where the Box's rules can live later as SHACL shapes. A relation is an `rdf:Statement`.
 
 The words and properties an author defines in a Box take OWL's classes, as the app's OWL export does: a relation
 word, such as "orbits", is an `owl:ObjectProperty`; a typed value that members of a class, or relations made with
@@ -32,7 +31,6 @@ RO-Crate asks of ad-hoc terms. The context maps `owl` to `http://www.w3.org/2002
 
 | Term | Value | Meaning |
 |---|---|---|
-| `formatVersion` | integer | The highest `schemaVersion` found in the Box's sidecars and relations. |
 | `contentDigest` | text | A digest of the Box files the export was made from, so a tool can tell when the export is out of date. Form: `sha256:<hex>`. |
 
 ### On an item
@@ -41,7 +39,6 @@ RO-Crate asks of ad-hoc terms. The context maps `owl` to `http://www.w3.org/2002
 |---|---|---|
 | `itemType` | text | The item's type exactly as the Box stores it: `note`, `link`, `person`, `event`, `place`, `record`, `data`, `image`, or a newer one. |
 | `stars` | integer 1–5 | The author's rating of the item. |
-| `radius` | number, metres | How far a place reaches around its coordinates. |
 
 ### On a Relation
 
@@ -53,15 +50,13 @@ RO-Crate asks of ad-hoc terms. The context maps `owl` to `http://www.w3.org/2002
 | `edgeType` | own term, text | The relation's type or types exactly as the Box stores them, such as `related` or `at_place`. Kept so nothing is lost when a newer app writes a type this vocabulary does not know. |
 
 `from`, `word` and `to` are friendly names for the three standard RDF reification terms, so tools that know
-`rdf:Statement` understand a `Relation` without knowing Souvenance.
+`rdf:Statement` understand a relation without knowing Souvenance.
 
 ### On a relation word or a value property
 
 | Term | Value | On | Meaning |
 |---|---|---|---|
-| `inverseLabel` | text | relation word | How the relation reads from the other end: "is orbited by". |
 | `emoji` | text | both | The emoji shown with the word. |
-| `valueType` | text | value property | One of `text`, `integer`, `number`, `date`, `yes_no`. |
 | `required` | true/false | value property | Every member of the domain class must have a value. |
 | `preset` | any | value property | The value a new member starts with. |
 
@@ -87,6 +82,10 @@ A relation word of a Box is declared a sub-property of the built-in word it sits
 A word with no built-in type sits on `related`.
 
 `related` and `withPerson` read the same from either end (`owl:SymmetricProperty`; `box-fixtures/Format.md` §6).
+Four say how they stand to a standard term, so a tool that knows only the standard still reads them: `related` is a
+kind of `dcterms:relation`, `containsPerson` of `foaf:depicts`, `atPlace` of `schema:contentLocation` (what an item
+shows or is about), and `isSourceFor` is the inverse of `schema:isBasedOn`. `atEvent` and `parentOf` (between any
+two items, not only people) have none.
 The app's OWL export (`Design/Ontology.md`) names these words by the same terms.
 
 ## 4. Standard terms reused
@@ -110,6 +109,10 @@ Nothing below is new. It is listed so the whole mapping is in one place.
 | A file of the Box and the item it holds | RO-Crate `File` with `schema:about` |
 | Box id | `schema:identifier` |
 | Box export date | `schema:datePublished` |
+| Box format version (the highest `schemaVersion` in its files) | `schema:schemaVersion` |
+| Place reach (`radiusM`) | `schema:geo` a `schema:GeoCircle`: `geoMidpoint` the coordinates, `geoRadius` in metres |
+| How a relation word reads from the other end (`inverse`) | a property of its own, `urn:souvenance:inverse:<row id>`, with `rdfs:label` and `owl:inverseOf` the word, as the app's OWL export names it |
+| A value property's kind (`text`, `integer`, `number`, `date`, `yes_no`) | `rdfs:range` `xsd:string`, `xsd:integer`, `xsd:decimal`, `xsd:date` (every value a day) or `xsd:dateTime`, `xsd:boolean` |
 | Who sent the Box (`madeBy`, `email`, `orcid` in `memory.json`) | `schema:author`, a `schema:Person` with `schema:name` and `schema:email`, named by its ORCID iD when there is one (else `#author`); the sender's word, not checked |
 | How items came in (`sourceApp`) | `schema:CreateAction` with `schema:result` (the items) and `schema:instrument` (the app, a `schema:CreativeWork` with `schema:sameAs` its Wikidata item), mentioned by the root (`schema:mentions`) |
 
