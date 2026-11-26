@@ -48,8 +48,6 @@ WIKIDATA = {"Photos": ["Q19788937"], "Finder": ["Q910951"], "Voice Memos": ["Q70
             "Safari": ["Q35773"], "Camera": ["Q131278445"], "Shortcuts": ["Q30602204"]}
 # sourceApp values that name no app: made by hand (the default), or shared in from an app the share sheet does not name.
 NO_APP = {"Manual": "Made by hand", "Shared": "Shared in from another app"}
-# Souvenance itself, under its old name too.
-SELF = {"Souvenance", "Memories"}
 
 SCHEMA_TYPE = {"note": "NoteDigitalDocument", "link": "WebPage", "person": "Person", "event": "Event",
                "place": "Place", "image": "ImageObject", "data": "SpreadsheetDigitalDocument"}
@@ -161,7 +159,7 @@ def provenance(box):
     for app, results in sorted(by_app.items()):
         slug = re.sub(r"[^a-z0-9]+", "-", app.lower()).strip("-") or "app"
         action = {"@id": f"#from-{slug}", "@type": "CreateAction",
-                  "name": NO_APP.get(app, f"Made in {app}" if app in SELF else f"Brought into the Box from {app}"), "result": [ref(r) for r in sorted(results)]}
+                  "name": NO_APP.get(app, "Made in Souvenance" if app == "Souvenance" else f"Brought into the Box from {app}"), "result": [ref(r) for r in sorted(results)]}
         if app not in NO_APP:
             # Not SoftwareApplication: RO-Crate then requires a version, and no Box knows which version shared an item.
             tool = {"@id": f"#app-{slug}", "@type": "CreativeWork", "name": app}

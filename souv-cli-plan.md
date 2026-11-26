@@ -475,8 +475,8 @@ One `CreateAction` per `sourceApp` value, `#from-<value>`, its `result` the item
 `Manual`). A value naming an app gets an `instrument`, `#app-<value>`: a `CreativeWork` with the value as `name`
 and, for Apple's apps, `sameAs` its Wikidata item (`WIKIDATA` in `jsonld.py`). Not a `SoftwareApplication`: RO-Crate
 1.3 then requires a `version`, which no Box knows. `Manual` ("Made by hand") and `Shared` ("Shared in from another
-app": the share sheet does not name the app) get no instrument; `Souvenance` and its old name `Memories` read
-"Made in …". `Files` gets no Wikidata item: the core writes it for any file found without a sidecar. A value is
+app": the share sheet does not name the app) get no instrument; `Souvenance` reads
+"Made in Souvenance". `Files` gets no Wikidata item: the core writes it for any file found without a sidecar. A value is
 kept as the Box has it.
 
 **Vocabulary definitions**
