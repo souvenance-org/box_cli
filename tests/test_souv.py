@@ -61,10 +61,11 @@ class SouvTests(unittest.TestCase):
         self.assertEqual(sorted(rule for rule, _, _ in found), ["W01", "W05"])
         self.assertIn("Galileo Galilei orbits Earth", found[0][2])
 
-    def test_the_sample_exports_56_entities_that_all_resolve(self):
+    def test_the_sample_exports_58_entities_that_all_resolve(self):
         graph = json.loads(jsonld.export(Box(SAMPLE)))["@graph"]
         own = [e for e in graph if e["@id"].startswith(jsonld.NS)]
-        self.assertEqual((len(graph) - len(own), len(own)), (56, len(jsonld.OWN)))
+        # Plan 6.3's 56, and how its items came in: the app and the action (every item says Souvenance).
+        self.assertEqual((len(graph) - len(own), len(own)), (58, len(jsonld.OWN)))
         ids = {e["@id"] for e in graph}
         self.assertEqual(len(ids), len(graph))
         loose = {r for e in graph for r in references(e)} - ids
@@ -158,6 +159,25 @@ class SouvTests(unittest.TestCase):
                 loose = {r for e in graph for r in references(e)} - set(ids)
                 self.assertTrue(all(r.startswith(("http://", "https://")) for r in loose), loose)
                 self.assertIn(b"</html>", html.export(box))
+
+    def test_where_items_came_from_is_provenance(self):
+        meta = lambda i, app: {"id": i, "type": "note", "title": i, **({"sourceApp": app} if app else {})}
+        files = {}
+        for i, app in [("A1", "Photos"), ("A2", "Photos"), ("A3", "Shared"), ("A4", None), ("A5", "Memories"), ("A6", "Files")]:
+            files.update({f"{i}.md": "", f"{i}.md.meta.json": meta(i, app)})
+        folder = self.box(files)
+        graph = {e["@id"]: e for e in json.loads(jsonld.export(Box(folder)))["@graph"]}
+        photos = graph["#from-photos"]
+        self.assertEqual((photos["@type"], photos["instrument"]), ("CreateAction", {"@id": "#app-photos"}))
+        self.assertEqual(photos["result"], [{"@id": "urn:uuid:a1"}, {"@id": "urn:uuid:a2"}])
+        self.assertEqual(graph["#app-photos"]["sameAs"], {"@id": "http://www.wikidata.org/entity/Q19788937"})
+        # Shared and the default name no app: no instrument, and nothing guessed.
+        self.assertEqual([("instrument" in graph[a], graph[a]["name"]) for a in ("#from-shared", "#from-manual")],
+                         [(False, "Shared in from another app"), (False, "Made by hand")])
+        self.assertEqual(graph["#from-memories"]["name"], "Made in Memories")
+        self.assertNotIn("sameAs", graph["#app-files"])     # the core's Files is any file found, not Apple's app
+        self.assertEqual(sorted(r["@id"] for r in graph["./"]["mentions"]),
+                         ["#from-files", "#from-manual", "#from-memories", "#from-photos", "#from-shared"])
 
     def test_a_hostile_box_renders_as_text(self):
         folder = self.box({

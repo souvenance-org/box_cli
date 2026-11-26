@@ -387,6 +387,7 @@ General form:
 | `formatVersion` | highest `schemaVersion` in the Box |
 | `contentDigest` | see 6.5 |
 | `hasPart` | the File entities |
+| `mentions` | the provenance actions (below) |
 
 The two export files are not listed in `hasPart`.
 
@@ -413,7 +414,7 @@ The two export files are not listed in `hasPart`.
 | `additionalProperty` | a value whose label has no row: `{"@type": "PropertyValue", "name", "value"}` |
 | one key per relation | see "Relation" below |
 
-Sidecar fields `circle`, `actions` and `sourceApp` are not exported.
+Sidecar fields `circle` and `actions` are not exported; `sourceApp` is provenance, below.
 
 **Relation word and value property**
 
@@ -468,6 +469,16 @@ files.
 
 In the `@id`, a space becomes `%20`; letters outside ASCII stay as UTF-8.
 
+**Provenance: how the items came in** (`sourceApp`; Bas, 2026-11-26)
+
+One `CreateAction` per `sourceApp` value, `#from-<value>`, its `result` the items with that value (absent is
+`Manual`). A value naming an app gets an `instrument`, `#app-<value>`: a `CreativeWork` with the value as `name`
+and, for Apple's apps, `sameAs` its Wikidata item (`WIKIDATA` in `jsonld.py`). Not a `SoftwareApplication`: RO-Crate
+1.3 then requires a `version`, which no Box knows. `Manual` ("Made by hand") and `Shared` ("Shared in from another
+app": the share sheet does not name the app) get no instrument; `Souvenance` and its old name `Memories` read
+"Made in …". `Files` gets no Wikidata item: the core writes it for any file found without a sidecar. A value is
+kept as the Box has it.
+
 **Vocabulary definitions**
 
 RO-Crate asks that terms outside its context are defined in the crate. Include the definitions of the
@@ -510,13 +521,13 @@ The first two show an item with its classes, property values and plain triples. 
 node for "Juno arrives at Jupiter *visited* Jupiter", with its "Closest approach" of 4200 km. The fourth is
 the word. (The event is shortened here.)
 
-A trial run of this mapping on the sample Box gave 56 entities: 16 items, 17 relations, 8 words and
+A trial run of this mapping on the sample Box gave 56 entities (58 since provenance: one app, one action): 16 items, 17 relations, 8 words and
 properties, 12 files, 1 coordinate, the root and the descriptor. Every reference resolved inside the graph or
 to a standard or vocabulary term.
 
 ### 6.4 What the export does not carry
 
-- Sidecar fields `circle`, `actions`, `sourceApp`.
+- Sidecar fields `circle` and `actions`.
 - The `emoji`, `label` and `inverse` copied onto each relation, when the word's row has them.
 - The fields of a `.vcf` beyond the title, and of an `.ics` beyond start and end.
 - Anything in a Box the tool does not know. It stays in the Box files and is not lost, only not exported.

@@ -41,6 +41,16 @@ SYMMETRIC = {"related", "withPerson"}
 CONTEXT = {**{term: NS + term for term in OWN},
            "from": RDF + "subject", "word": RDF + "predicate", "to": RDF + "object", "uuid": "urn:uuid:", "owl": OWL}
 
+# sourceApp → the app's Wikidata item, so the name still says which app in decades. Only Apple's apps the value
+# can name; "Files" is left out, as the core also writes it for any file found without a sidecar (Indexer).
+WIKIDATA = {"Photos": ["Q19788937"], "Finder": ["Q910951"], "Voice Memos": ["Q70810932"], "Calendar": ["Q306184"],
+            "Contacts": ["Q621217", "Q69949224"], "Maps": ["Q70050414"], "Notes": ["Q4653740"], "Numbers": ["Q1056778"],
+            "Safari": ["Q35773"], "Camera": ["Q131278445"], "Shortcuts": ["Q30602204"]}
+# sourceApp values that name no app: made by hand (the default), or shared in from an app the share sheet does not name.
+NO_APP = {"Manual": "Made by hand", "Shared": "Shared in from another app"}
+# Souvenance itself, under its old name too.
+SELF = {"Souvenance", "Memories"}
+
 SCHEMA_TYPE = {"note": "NoteDigitalDocument", "link": "WebPage", "person": "Person", "event": "Event",
                "place": "Place", "image": "ImageObject", "data": "SpreadsheetDigitalDocument"}
 # Relation type → (the key on the item, the word's full IRI).
@@ -140,6 +150,25 @@ def property_values(box, entity, properties):
             add(entity, key_of(row["id"]), value)
         else:
             add(entity, "additionalProperty", {"@type": "PropertyValue", "name": name, "value": value})
+
+
+def provenance(box):
+    """How the items came into the Box (sourceApp), as RO-Crate provenance: one CreateAction per app, its result the
+    items, its instrument the app. A value is kept as the Box has it, an old name included."""
+    by_app = {}
+    for item in box.items.values():
+        by_app.setdefault(item["meta"].get("sourceApp") or "Manual", []).append(urn(item["id"]))
+    for app, results in sorted(by_app.items()):
+        slug = re.sub(r"[^a-z0-9]+", "-", app.lower()).strip("-") or "app"
+        action = {"@id": f"#from-{slug}", "@type": "CreateAction",
+                  "name": NO_APP.get(app, f"Made in {app}" if app in SELF else f"Brought into the Box from {app}"), "result": [ref(r) for r in sorted(results)]}
+        if app not in NO_APP:
+            # Not SoftwareApplication: RO-Crate then requires a version, and no Box knows which version shared an item.
+            tool = {"@id": f"#app-{slug}", "@type": "CreativeWork", "name": app}
+            add(tool, "sameAs", one([ref("http://www.wikidata.org/entity/" + q) for q in WIKIDATA.get(app, [])]))
+            action["instrument"] = ref(tool["@id"])
+            yield tool
+        yield action
 
 
 def definitions():
@@ -250,7 +279,10 @@ def graph(box):
     descriptor = {"@id": "ro-crate-metadata.json", "@type": "CreativeWork",
                   "conformsTo": ref(CRATE), "about": ref("./")}
     by_id = lambda group: sorted(group, key=lambda e: e["@id"])
-    return [descriptor, root] + by_id(definitions()) + by_id(words) + by_id(items.values()) + by_id(geos) + by_id(relations) + by_id(files)
+    made = by_id(provenance(box))
+    # RO-Crate asks that the root mention each action.
+    add(root, "mentions", [ref(e["@id"]) for e in made if e["@type"] == "CreateAction"])
+    return [descriptor, root] + by_id(definitions()) + by_id(words) + by_id(items.values()) + by_id(geos) + by_id(relations) + by_id(files) + made
 
 
 def export(box):

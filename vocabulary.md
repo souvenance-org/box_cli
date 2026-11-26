@@ -111,6 +111,7 @@ Nothing below is new. It is listed so the whole mapping is in one place.
 | A file of the Box and the item it holds | RO-Crate `File` with `schema:about` |
 | Box id | `schema:identifier` |
 | Box export date | `schema:datePublished` |
+| How items came in (`sourceApp`) | `schema:CreateAction` with `schema:result` (the items) and `schema:instrument` (the app, a `schema:CreativeWork` with `schema:sameAs` its Wikidata item), mentioned by the root (`schema:mentions`) |
 
 Item types map to: `note` → `schema:NoteDigitalDocument`, `link` → `schema:WebPage`, `person` →
 `schema:Person`, `event` → `schema:Event`, `place` → `schema:Place`, `image` → `schema:ImageObject`, `data` →
@@ -141,6 +142,6 @@ kept in `itemType`.
 1. *Answered by `box-fixtures/Format.md` §6:* the meaning of `with_person` and the direction of `is_source_for`.
 2. *Decided (Bas, 2026-11-26):* no own classes for a Box's words and properties: `owl:ObjectProperty` and
    `owl:DatatypeProperty` (section 1), replacing the working names `RelationWord` and `ValueProperty`.
-3. *Decided (Bas, 2026-11-26):* sidecar fields `circle` (reserved, no meaning yet), `actions` (app behaviour) and
-   `sourceApp` have no term and the export leaves them out; they stay in the Box files. `sourceApp` is the one to
-   add later, as provenance, if a repository asks for it: a term can be added after publishing, never renamed.
+3. *Decided (Bas, 2026-11-26):* sidecar fields `circle` (reserved, no meaning yet) and `actions` (app behaviour)
+   have no term and the export leaves them out; they stay in the Box files. `sourceApp` is exported as provenance
+   with standard terms only (section 4), no term of its own.
