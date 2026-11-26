@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -129,7 +130,7 @@ class SouvTests(unittest.TestCase):
             self.assertEqual(f.read(), first)
         after = {i.filename: (i.CRC, i.compress_type) for i in zipfile.ZipFile(mem).infolist()}
         self.assertEqual({k: v for k, v in after.items() if k in before}, before)
-        self.assertEqual(len(after), len(before) + 2)
+        self.assertEqual(len(after), len(before) + 2 + 4)     # the page, the JSON-LD, and the viewer's four files
         self.assertEqual(Box(mem).export_state(), "current")
         self.assertEqual(main(["validate", mem]), 0)
 
@@ -138,7 +139,8 @@ class SouvTests(unittest.TestCase):
         before = Box(mem).names
         self.assertIn("Spanish–American War.ics", before)
         self.assertEqual(main(["export", mem, "--in-place"]), 0)
-        self.assertEqual(sorted(set(Box(mem).names) - set(before)), sorted(EXPORT))
+        viewer = [html.VIEWER + n for n in ("box.js",) + html.VIEWER_FILES]
+        self.assertEqual(sorted(set(Box(mem).names) - set(before)), sorted(list(EXPORT) + viewer))
 
     def test_a_folder_and_its_package_have_one_digest(self):
         folder = os.path.join(self.tmp, "unpacked")
@@ -167,7 +169,10 @@ class SouvTests(unittest.TestCase):
             "r.rtf.meta.json": {"id": "A3", "type": "note", "title": "r"},
         })
         page = html.export(Box(folder)).decode()
-        self.assertNotIn("<script", page)
+        # The only scripts are the viewer's own, from beside the page; the Box's stay text.
+        self.assertEqual(re.findall(r"<script[^>]*>", page),
+                         [f'<script src="ro-crate-preview_files/{n}">' for n in ("box.js", "model.js", "viewer.js")])
+        self.assertIn("&lt;script&gt;alert(2)&lt;/script&gt;", page)
         self.assertNotIn("<img src=x", page)
         self.assertNotIn('href="javascript', page)
         self.assertIn('href="https://example.org/?a=1&amp;b=2"', page)
@@ -388,6 +393,26 @@ class SouvTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())), contextlib.redirect_stderr(err):
             main(["export", folder, "--stdout", "jsonld"])
         self.assertEqual(err.getvalue(), "")
+
+    def test_the_export_carries_the_viewer_and_the_boxs_text(self):
+        made = dict(html.viewer_files(Box(SAMPLE)))
+        self.assertEqual(sorted(made), sorted(html.VIEWER + n for n in ("box.js",) + html.VIEWER_FILES))
+        source = made[html.VIEWER + "box.js"].decode()
+        self.assertTrue(source.startswith("window.SOUV_BOX = ") and source.endswith(";\n"))
+        data = json.loads(source[len("window.SOUV_BOX = "):-2])
+        self.assertEqual(data["name"], "Box maker sample")
+        self.assertIn("Jupiter and its shrunken Great Red Spot.jpg", data["names"])       # an image: named, not carried
+        self.assertNotIn("Jupiter and its shrunken Great Red Spot.jpg", data["text"])
+        self.assertIn("relations.jsonl", data["text"])
+        self.assertFalse([n for n in data["names"] if n.startswith(html.VIEWER) or n in EXPORT])
+        out = os.path.join(self.tmp, "site")
+        self.assertEqual(self.run_quiet("viewer", out)[0], 0)
+        self.assertEqual(sorted(os.listdir(out)), sorted(("index.html",) + html.VIEWER_FILES))
+
+    @unittest.skipUnless(shutil.which("node"), "the viewer's model is tested with Node")
+    def test_the_viewer_model_in_node(self):
+        result = subprocess.run(["node", "--test", os.path.join(HERE, "viewer.test.js")], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout[-3000:] + result.stderr[-2000:])
 
     def test_exit_codes(self):
         self.assertEqual(main(["validate", SAMPLE]), 0)

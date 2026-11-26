@@ -11,6 +11,7 @@ import glob
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,7 @@ REPO = os.path.dirname(TOOLS)
 SIBLINGS = os.path.dirname(REPO)
 VENV = os.path.join(TOOLS, ".venv")
 PYTHON = os.path.join(VENV, "bin", "python")
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"   # where it is on a Mac; elsewhere, on the PATH
 PINNED = ["pyld==3.3.0", "roc-validator==0.14.0", "html5lib==1.1"]     # roc-validator is the rocrate-validator command
 
 
@@ -90,6 +92,18 @@ def check(mem, severity, work):
     print("  HTML: " + ("valid, every link and image found" if not found["problems"] else "")
           + "".join(f"\n    {p}" for p in found["problems"]))
     passed &= not found["problems"]
+
+    chrome = CHROME if os.path.exists(CHROME) else shutil.which("google-chrome") or shutil.which("chromium")
+    if chrome:
+        # The page from file://, as someone double-clicking it would see it once its scripts have run.
+        page = "file://" + urllib.parse.quote(os.path.join(folder, "ro-crate-preview.html"))
+        dom = subprocess.run([chrome, "--headless=new", "--disable-gpu", "--virtual-time-budget=5000", "--dump-dom", page],
+                             capture_output=True, text=True).stdout
+        ran = 'class="sv"' in dom and dom.count('role="tab"') == 3 and "sv-error" not in dom
+        print(f"  Viewer from file://: {'runs, with Records, Connect and Data' if ran else 'does not run'}")
+        passed &= ran
+    else:
+        print("  Viewer: not checked, no Chrome found")
 
     report = os.path.join(work, "report.json")
     subprocess.run([os.path.join(VENV, "bin", "rocrate-validator"), "validate", "-p", "ro-crate-1.3", "-l", severity,

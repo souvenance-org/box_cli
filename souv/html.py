@@ -1,14 +1,23 @@
-"""A Box as one HTML page for people (plan 4.4): no script, no network, and a Box is untrusted input.
+"""A Box as one HTML page for people (plan 4.4): no network, and a Box is untrusted input.
 
-Every piece of text from the Box passes through esc(); the renderers below only ever add their own tags.
+The page reads without JavaScript. With it, the viewer in ro-crate-preview_files/ (souv/viewer) takes over and shows
+the same Box as Records, Connect and Data. Every piece of text from the Box passes through esc(); the renderers below
+only ever add their own tags.
 """
 import csv
+import importlib.resources
 import io
+import json
 import re
 from html import escape as esc
 
 from .box import STUBS, types, uid
 from .jsonld import file_id, ics_dates, link_url
+
+VIEWER = "ro-crate-preview_files/"
+VIEWER_FILES = ("model.js", "viewer.js", "viewer.css")
+# The Box's text files go into box.js for the viewer, which cannot read files beside it from file://.
+TEXT = ("json", "jsonl", "md", "markdown", "txt", "rtf", "csv", "tsv", "ics", "vcf", "vcard", "webloc")
 
 # Format.md §6: how a built-in relation reads from each end.
 READS = {"contains_person": ("shows", "is in"), "at_place": ("is at", "is the place of"),
@@ -339,16 +348,37 @@ def export(box):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: blob: data:; style-src 'self' file: 'unsafe-inline'; script-src 'self' file:">
 <title>{esc(name)}</title>
 <style>{CSS}</style>
+<link rel="stylesheet" href="{VIEWER}viewer.css">
 </head>
 <body>
 <header><h1>{esc(name)}</h1><p class="meta">{" · ".join(f for f in facts if f)}</p>
 <nav>{"".join(f'<a href="#{k}">{h}</a>' for k, h, _ in sections)}</nav></header>
 <main>
 {"".join(f'<section id="{k}"><h2>{h}</h2>{content}</section>' + chr(10) for k, h, content in sections)}</main>
+<script src="{VIEWER}box.js"></script>
+<script src="{VIEWER}model.js"></script>
+<script src="{VIEWER}viewer.js"></script>
 </body>
 </html>
 """
     return page.encode("utf-8")
+
+
+def viewer_files(box):
+    """The viewer and the Box's data, as files under ro-crate-preview_files/ beside the page."""
+    names = [n for n in box.names if not n.startswith(VIEWER) and n.rsplit("/", 1)[-1] not in ("ro-crate-metadata.json", "ro-crate-preview.html")]
+    text = {}
+    for name in names:
+        if name.rsplit(".", 1)[-1].lower() in TEXT:
+            try:
+                text[name] = box.read(name).decode("utf-8")
+            except UnicodeDecodeError:
+                pass        # a binary plist .webloc: the viewer does without it
+    data = {"name": box.memory.get("name") or box.root_name, "names": names, "text": text}
+    made = {VIEWER + "box.js": ("window.SOUV_BOX = " + json.dumps(data, ensure_ascii=False, sort_keys=True) + ";\n").encode("utf-8")}
+    viewer = importlib.resources.files("souv") / "viewer"
+    made.update({VIEWER + name: (viewer / name).read_bytes() for name in VIEWER_FILES})
+    return made

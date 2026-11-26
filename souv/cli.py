@@ -1,6 +1,7 @@
 """souv: read, check, compare, export, unpack and pack a Souvenance Box. Exit 0 fine, 1 findings, 2 usage, 3 the Box cannot be read."""
 import argparse
 import collections
+import importlib.resources
 import json
 import os
 import sys
@@ -184,6 +185,16 @@ def warn_heic(box):
               + ", ".join(heic), file=sys.stderr)
 
 
+def exported(box):
+    """Every file the export puts in a Box: the JSON-LD, the page, and the viewer the page loads."""
+    return {EXPORT[0]: jsonld.export(box), EXPORT[1]: html.export(box), **html.viewer_files(box)}
+
+
+def derived(name):
+    """A file the export makes, and replaces as a whole: never part of the Box itself."""
+    return name in EXPORT or name.startswith(html.VIEWER)
+
+
 def export(args):
     box = Box(args.box)
     if args.stdout != "jsonld":
@@ -191,13 +202,13 @@ def export(args):
     if args.stdout:
         sys.stdout.buffer.write(jsonld.export(box) if args.stdout == "jsonld" else html.export(box))
         return 0
-    made = dict(zip(EXPORT, (jsonld.export(box), html.export(box))))
+    made = exported(box)
     if args.in_place and os.path.isfile(args.box):
         # A new zip beside the old one, renamed over it only when complete; entries keep their order and compression.
         partial = args.box + ".partial"
         with zipfile.ZipFile(args.box) as old, zipfile.ZipFile(partial, "w") as new:
             for entry in old.infolist():
-                if entry_name(entry) not in [box.prefix + name for name in EXPORT]:
+                if not (entry_name(entry).startswith(box.prefix) and derived(entry_name(entry)[len(box.prefix):])):
                     new.writestr(entry, old.read(entry))
             for name, data in made.items():
                 # A fixed date, so exporting twice gives the same file.
@@ -207,6 +218,7 @@ def export(args):
         folder = args.box if args.in_place else args.out
         os.makedirs(folder, exist_ok=True)
         for name, data in made.items():
+            os.makedirs(os.path.join(folder, os.path.dirname(name)), exist_ok=True)
             with open(os.path.join(folder, name), "wb") as f:
                 f.write(data)
     return 0
@@ -233,14 +245,14 @@ def pack(args):
         raise BoxError(f"{args.box}: not a Box folder")
     box = Box(args.box)
     out = args.out or os.path.normpath(args.box) + ".mem"
-    made = {} if args.no_export else dict(zip(EXPORT, (jsonld.export(box), html.export(box))))
+    made = {} if args.no_export else exported(box)
     if made:
         warn_heic(box)
     partial = out + ".partial"
     try:
         with zipfile.ZipFile(partial, "w") as z:
             for name in box.names:
-                if name not in made:
+                if not (made and derived(name)):
                     when = max(time.localtime(box.modified(name))[:6], (1980, 1, 1, 0, 0, 0))
                     # As build_box.py: an image does not deflate, stored it unpacks without inflating.
                     method = zipfile.ZIP_STORED if name.lower().endswith(IMAGES) else zipfile.ZIP_DEFLATED
@@ -255,6 +267,17 @@ def pack(args):
         raise
     os.replace(partial, out)
     print(out)
+    return 0
+
+
+def viewer(args):
+    """The standalone viewer: a page that opens any Box dropped on it, for a website or a folder of one's own."""
+    os.makedirs(args.dir, exist_ok=True)
+    files = importlib.resources.files("souv") / "viewer"
+    for name in ("index.html",) + html.VIEWER_FILES:
+        with open(os.path.join(args.dir, name), "wb") as f:
+            f.write((files / name).read_bytes())
+    print(os.path.join(args.dir, "index.html"))
     return 0
 
 
@@ -284,6 +307,8 @@ def main(argv=None):
     target.add_argument("--in-place", action="store_true", help="into the Box itself")
     target.add_argument("-o", "--out", metavar="DIR")
     target.add_argument("--stdout", choices=["jsonld", "html"])
+    p = commands.add_parser("viewer", help="write the standalone Box viewer (index.html and its files) into DIR")
+    p.add_argument("dir"), p.set_defaults(run=viewer)
     p = commands.add_parser("unpack", help="extract the Box folder of a .mem into DIR")
     p.add_argument("box"), p.add_argument("dir"), p.set_defaults(run=unpack)
     p = commands.add_parser("pack", help="zip a Box folder as a .mem, with a fresh export")

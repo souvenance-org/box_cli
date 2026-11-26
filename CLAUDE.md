@@ -10,7 +10,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```
 python3 -m souv info|ls|show|validate|export|unpack|pack …   # run without installing
-python3 -m unittest discover tests                 # all tests
+python3 -m unittest discover tests                 # all tests (runs the Node tests too, when node is there)
+node --test tests/                                 # the viewer's Box model alone
 python3 -m unittest tests.test_souv.SouvTests.test_exit_codes   # one test
 UPDATE_FIXTURES=1 python3 -m unittest tests.test_souv.SouvTests.test_exports_are_as_expected
                                                    # rewrite ../box-fixtures/expected/*.ro-crate-metadata.json
@@ -56,6 +57,13 @@ The package is flat (the multi-package layout in plan §5.2 was not adopted):
   `export --in-place` on a `.mem` rewrites the zip via a `.partial` file and `os.replace`, keeping every other
   entry, with a fixed timestamp so re-exporting is byte-identical. `unpack` and `pack` live here too; `pack`
   puts a fresh export in the zip without writing to the folder, and checks the result with `box.limits`.
+
+- `viewer/` — the browser viewer, JavaScript without a framework or a build step: `model.js` (the Box model, a zip
+  reader, and Markdown/RTF/CSV/ICS readers that return plain trees, no DOM, so Node tests it against the same fixtures),
+  `viewer.js` (Records, Connect, Data), `viewer.css` (the website's look, everything under `.sv`), `index.html` (the
+  standalone page). `html.viewer_files()` puts them and `box.js` into an export. No ES modules and no `fetch` of files
+  beside the page: neither works from `file://`. Build the page from text nodes only; never `innerHTML` with Box
+  text. After changing it, refresh the website copy: `python3 -m souv viewer ../Website/souvenance/viewer`.
 
 Hidden files (any path part starting with `.`) are not part of a Box and are excluded from items and digest.
 

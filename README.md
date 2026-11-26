@@ -11,9 +11,15 @@ A command-line tool for Souvenance Boxes (`.mem`). Python 3.9+, standard library
     souv export <box> --in-place    add ro-crate-metadata.json and ro-crate-preview.html to the Box
     souv unpack <box.mem> <dir>     extract the Box folder into dir
     souv pack <folder> [-o OUT.mem] [--no-export]   zip a Box folder, with a fresh export inside
+    souv viewer <dir>               write the standalone Box viewer (index.html) into dir
 
 A Box is a `.mem` file or an unpacked Box folder. Add `--json` to `info`, `ls`, `show`, `validate`, `path` and `diff`
 for machine output; `json.md` describes it. Plain output fits 80 columns.
+
+The export's `ro-crate-preview.html` reads without JavaScript; with it, a viewer takes over that shows the Box as
+Records, Connect (graph and List) and Data, each with filter, group, show and sort. It works from `file://`, so a
+double-click on the page in an unpacked Box is enough. `souv viewer` writes the same viewer as a page of its own that
+opens any `.mem` dropped on it, or `?box=<url of a .mem>` on a website.
 
 To keep a Box in git: `souv unpack`, edit or review, `souv pack`; `souv diff old.mem new.mem` lists what changed.
 

@@ -17,3 +17,6 @@ souv = "souv.cli:main"
 
 [tool.setuptools]
 packages = ["souv"]
+
+[tool.setuptools.package-data]
+souv = ["viewer/*"]

@@ -56,6 +56,21 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
   Built: `diff` also compares `memory.json` (as `box`, without `exportedAt`); `path` exits 1 when there is none;
   `info` shows `license` and `formatVersion` (4.2 asked for the format version). Plain output fits 80 columns:
   `info` wraps a long line, the other commands cut it with `…`.
+- The viewer (Bas, 2026-11-25; reopens §1, which left a graph view out of version 1, and §4.4, which asked that
+  everything work without JavaScript). `souv/viewer/` shows any Box as **Records** (one by one), **Connect** (a graph,
+  and the List of sentences grouped by relation word) and **Data** (a class's members, its properties as columns),
+  each with filter, group, show and sort, after the app's Home and Data (`Design/Home.md`, `Design/Properties.md` §4).
+  One viewer, two ways in, both from `file://` and `http(s)://`:
+  - `souv export` and `pack` put it in every Box: `ro-crate-preview_files/` holds `model.js`, `viewer.js`,
+    `viewer.css` and `box.js` (the Box's text files as data: a page from `file://` may load a script beside it but
+    not fetch a file). `ro-crate-preview.html` stays the page without JavaScript (UC1), and the viewer takes over
+    where scripts run. RO-Crate keeps that folder for the preview; the digest leaves it out (6.5).
+  - `souv viewer DIR` writes the standalone page, `index.html`, that opens a dropped `.mem` or a picked folder in the
+    browser (its own zip reader over `DecompressionStream`), or `?box=<url>` on a website. It is on the website at
+    `Website/souvenance/viewer/`, where `?box=../research/apollo.mem` opens the research page's Box.
+  A Box is untrusted: the viewer builds the page from text nodes, a link goes only to http, https or mailto, and the
+  Content-Security-Policy allows only the page's own scripts. `tests/viewer.test.js` (Node, run by the Python tests)
+  reads the fixtures as the app does; `tools/check_exports.py` opens each preview in headless Chrome from `file://`.
 
 ## 0. How to use this plan
 
