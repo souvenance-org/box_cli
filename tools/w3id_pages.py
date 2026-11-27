@@ -187,10 +187,11 @@ PROFILE_BODY = """
 <li>The crate MUST define each term of the <a href="../../ns/index.html">Souvenance vocabulary</a> it uses, as the vocabulary's definitions say, and describe every standard term it points to.</li>
 <li>Each item's file is a <code>File</code> with <code>name</code>, <code>contentSize</code>, <code>encodingFormat</code>, a <code>description</code> and <code>about</code> its item. The pages and the viewer are not in <code>hasPart</code>.</li>
 <li>How items came in is a <code>CreateAction</code> per app, its <code>result</code> the items and its <code>instrument</code> the app, with <code>sameAs</code> its Wikidata item for Apple's apps.</li>
+<li>Who made the crate is <code>#export</code>, a <code>CreateAction</code> whose <code>result</code> is <code>ro-crate-metadata.json</code> and whose <code>instrument</code> is <code>#exporter</code>, a <code>SoftwareApplication</code> with its <code>name</code>, <code>version</code> and <code>url</code>: Souvenance or <code>souv</code>.</li>
 </ul>
 
 <h2>7 · Makers</h2>
-<p>Souvenance (the app) and <code>souv</code> (an open-source command-line tool) write this profile. The same Box gives the same crate, byte for byte, and the two agree after JSON parsing.</p>
+<p>Souvenance (the app) and <code>souv</code> (an open-source command-line tool) write this profile. The same Box gives the same crate, byte for byte, and the two agree after JSON parsing, but for <code>#exporter</code>, where each names itself.</p>
 """
 
 

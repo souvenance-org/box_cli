@@ -3,6 +3,7 @@ import json
 import plistlib
 import re
 
+from . import __version__
 from .box import STUBS, types, uid
 
 NS = "https://w3id.org/souvenance/ns#"
@@ -208,6 +209,17 @@ def provenance(box):
         yield action
 
 
+
+def exported():
+    """Which software made this crate, as RO-Crate's provenance names software (C8, Bas 2026-11-27): souv here, Souvenance
+    in the app's port, so the one entity in which the two crates differ is #exporter."""
+    # RO-Crate requires a url. shortcut: souv has no public home of its own yet; its own repository's, when it has one.
+    yield {"@id": "#exporter", "@type": "SoftwareApplication", "name": "souv", "version": __version__,
+           "url": "https://sunshine-it.eu/souvenance/index.html"}
+    yield {"@id": "#export", "@type": "CreateAction", "name": "Exported as an RO-Crate", "instrument": ref("#exporter"),
+           "result": ref("ro-crate-metadata.json")}
+
+
 def value_type(box, row):
     """The XML Schema type of a value property's values (VALUE_TYPE)."""
     if row["value"] != "date":
@@ -366,7 +378,7 @@ def graph(box):
     descriptor = {"@id": "ro-crate-metadata.json", "@type": "CreativeWork",
                   "conformsTo": ref(CRATE), "about": ref("./")}
     by_id = lambda group: sorted(group, key=lambda e: e["@id"])
-    made = by_id(provenance(box))
+    made = by_id(provenance(box)) + list(exported())
     # RO-Crate asks that the root mention each action.
     # RO-Crate asks that the profile the root conforms to is described in the crate.
     profile = {"@id": PROFILE, "@type": ["CreativeWork", "Profile"], "name": "Souvenance Box", "version": PROFILE_VERSION}

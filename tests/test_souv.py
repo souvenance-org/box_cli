@@ -62,17 +62,18 @@ class SouvTests(unittest.TestCase):
         self.assertEqual(sorted(rule for rule, _, _ in found), ["W01", "W05"])
         self.assertIn("Galileo Galilei orbits Earth", found[0][2])
 
-    def test_the_sample_exports_76_entities_that_all_resolve(self):
+    def test_the_sample_exports_78_entities_that_all_resolve(self):
         graph = json.loads(jsonld.export(Box(SAMPLE)))["@graph"]
         own = [e for e in graph if e["@id"].startswith(jsonld.NS)]
         # Plan 6.3's 56; how its items came in (the app and the action, every item says Souvenance); the three words'
         # other ends as properties of their own; Padua's reach in metres; the Souvenance profile; the Box id; the 12
-        # standard terms the crate points to (RO-Crate at RECOMMENDED, Design/Interop.md I1).
-        self.assertEqual((len(graph) - len(own), len(own)), (76, len(jsonld.OWN)))
+        # standard terms the crate points to (RO-Crate at RECOMMENDED, Design/Interop.md I1); souv and its export (C8).
+        self.assertEqual((len(graph) - len(own), len(own)), (78, len(jsonld.OWN)))
         root = graph[1]
         mentioned = {m["@id"] for m in (root["mentions"] if isinstance(root["mentions"], list) else [root["mentions"]])}
         pointed = {r for e in graph for k, v in e.items() if k != "@id" for r in references({k: v})}
-        self.assertEqual({e["@id"] for e in graph} - pointed - mentioned, {"ro-crate-metadata.json"}, "every entity is reached")
+        # The metadata file too: it is the export's result.
+        self.assertEqual({e["@id"] for e in graph} - pointed - mentioned, set(), "every entity is reached")
         inverse = next(e for e in graph if e["@id"] == "urn:souvenance:inverse:a0e991dd-3be8-53d9-969d-a41285de492b")
         self.assertEqual((inverse["rdfs:label"], inverse["owl:inverseOf"]), ("was visited by", {"@id": "urn:uuid:a0e991dd-3be8-53d9-969d-a41285de492b"}))
         self.assertTrue(all(e.get("rdfs:range", {}).get("@id", "").startswith(jsonld.XSD) for e in graph if "owl:DatatypeProperty" in e["@type"]))
@@ -118,6 +119,11 @@ class SouvTests(unittest.TestCase):
             with self.subTest(term):
                 self.assertIn(f"`{term}`", words)
                 self.assertIn(meaning, words)
+
+    def test_the_version_is_pyprojects(self):
+        import souv
+        with open(os.path.join(HERE, "..", "pyproject.toml"), encoding="utf-8") as f:
+            self.assertIn(f'version = "{souv.__version__}"', f.read(), "every export names souv's version")
 
     def test_the_w3id_pages_are_the_tables(self):
         import w3id_pages
