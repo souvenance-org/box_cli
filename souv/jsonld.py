@@ -10,7 +10,7 @@ RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 OWL = "http://www.w3.org/2002/07/owl#"
 CRATE = "https://w3id.org/ro/crate/1.3"
 # What a crate that is a Souvenance Box conforms to, beside RO-Crate (its rules, later its SHACL shapes).
-PROFILE = "https://w3id.org/souvenance/profile"
+PROFILE, PROFILE_VERSION = "https://w3id.org/souvenance/profile/1.0", "1.0"
 XSD = "http://www.w3.org/2001/XMLSchema#"
 # The licenses the app offers (its BoxLicense.choices), by URL: their names, as RO-Crate describes a license entity.
 LICENSES = {
@@ -369,7 +369,7 @@ def graph(box):
     made = by_id(provenance(box))
     # RO-Crate asks that the root mention each action.
     # RO-Crate asks that the profile the root conforms to is described in the crate.
-    profile = {"@id": PROFILE, "@type": ["CreativeWork", "Profile"], "name": "Souvenance Box"}
+    profile = {"@id": PROFILE, "@type": ["CreativeWork", "Profile"], "name": "Souvenance Box", "version": PROFILE_VERSION}
     extras = [e for e in (identifier, licensed, contact) if e]
     entities = [descriptor, root, profile] + extras + ([author] if author else []) + by_id(definitions()) + by_id(words + inverses) + by_id(items.values()) + by_id(geos) + by_id(values) + by_id(relations) + by_id(files) + made
     return described(entities, root)

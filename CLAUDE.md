@@ -32,7 +32,9 @@ The tests need two sibling repositories cloned next to this one: `../box-maker` 
   are not to be reopened without asking Bas; items marked **to confirm** mean stop and ask.
 - Never invent a field of the Box format. Known fields come from box-maker's output and `Format.md`.
 - A vocabulary change touches `OWN` in `jsonld.py`, `vocabulary.md` and `context.jsonld` together, then regenerate the
-  website's page: `python3 tools/vocabulary_page.py ../Website/souvenance/ns` (a test fails while it is stale). Tests check
+  website's pages (the vocabulary and the profile): `python3 tools/w3id_pages.py ../Website/souvenance` (a test fails
+  while they are stale). A change to what an export MUST hold is a new profile version (`PROFILE` in `jsonld.py` and
+  `ROCrate.swift`). Tests check
   `context.jsonld` against the table, each meaning against `vocabulary.md`, and that no key overrides the
   RO-Crate context (saved in `tests/ro-crate-1.3-context.jsonld`).
 

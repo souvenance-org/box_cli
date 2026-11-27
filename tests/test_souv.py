@@ -119,17 +119,20 @@ class SouvTests(unittest.TestCase):
                 self.assertIn(f"`{term}`", words)
                 self.assertIn(meaning, words)
 
-    def test_the_vocabulary_page_is_the_table(self):
-        import vocabulary_page
-        made = vocabulary_page.files()
+    def test_the_w3id_pages_are_the_tables(self):
+        import w3id_pages
+        made = w3id_pages.files()
         for term in jsonld.OWN:
-            self.assertIn(f'<tr id="{term}">', made["index.html"].decode(), "ns#term must land on the term")
-        self.assertEqual(json.loads(made["vocabulary.jsonld"])["@graph"][1:], list(jsonld.definitions()))
-        site = os.path.join(SIBLINGS, "Website/souvenance/ns")
+            self.assertIn(f'<tr id="{term}">', made["ns/index.html"].decode(), "ns#term must land on the term")
+        self.assertEqual(json.loads(made["ns/vocabulary.jsonld"])["@graph"][1:], list(jsonld.definitions()))
+        profile = {e["@id"]: e for e in json.loads(made[w3id_pages.PROFILE_DIR + "/ro-crate-metadata.json"])["@graph"]}
+        self.assertEqual((profile["#identifier"]["value"], profile["./"]["version"]), (jsonld.PROFILE, jsonld.PROFILE_VERSION))
+        self.assertTrue(jsonld.PROFILE.endswith("/" + w3id_pages.PROFILE_DIR), "the profile's folder is its URI's path")
+        site = os.path.join(SIBLINGS, "Website/souvenance")
         if os.path.isdir(site):     # the website's copy, when it is cloned beside this one
             for name, data in made.items():
                 with open(os.path.join(site, name), "rb") as f:
-                    self.assertEqual(f.read(), data, f"{name} is stale: python3 tools/vocabulary_page.py ../Website/souvenance/ns")
+                    self.assertEqual(f.read(), data, f"{name} is stale: python3 tools/w3id_pages.py ../Website/souvenance")
 
     def test_no_term_overrides_the_ro_crate_context(self):
         with open(os.path.join(HERE, "ro-crate-1.3-context.jsonld"), encoding="utf-8") as f:

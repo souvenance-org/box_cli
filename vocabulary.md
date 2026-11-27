@@ -17,7 +17,7 @@ their own ids.
 ## 1. Classes
 
 None of its own (Bas, 2026-11-26). A Box is an RO-Crate whose root `schema:Dataset` `conformsTo` the profile
-`https://w3id.org/souvenance/profile`, described in the crate as a `Profile`: RO-Crate's own way to say what kind of
+`https://w3id.org/souvenance/profile/1.0` (versioned, Bas 2026-11-27), described in the crate as a `Profile`: RO-Crate's own way to say what kind of
 crate it is, and where the Box's rules can live later as SHACL shapes. A relation is an `rdf:Statement`.
 
 The words and properties an author defines in a Box take OWL's classes, as the app's OWL export does: a relation
@@ -140,7 +140,8 @@ else points to: RO-Crate 1.3 at RECOMMENDED (`Design/Interop.md` I1).
 
 1. Agree this list.
 2. Put a human-readable page and `context.jsonld` on `sunshine-it.eu/souvenance/ns`. *Built 2026-11-27:*
-   `tools/vocabulary_page.py` writes it, with `vocabulary.jsonld`, into `../Website/souvenance/ns/`.
+   `tools/w3id_pages.py` writes it, with `vocabulary.jsonld`, into `../Website/souvenance/ns/`, and the profile into
+   `../Website/souvenance/profile/1.0/`.
 3. Claim `https://w3id.org/souvenance/` with a pull request to `perma-id/w3id.org` that redirects to that page.
 4. Generate the machine-readable definitions (`rdfs:Class` and `rdf:Property` entries with `name`,
    `description`, `rdfs:label`, `rdfs:comment`) from this list, so the exporters can include them in each Box
