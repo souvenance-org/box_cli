@@ -12,7 +12,7 @@ import tempfile
 import unittest
 import zipfile
 
-from souv import cypher, diff, html, jsonld, validate
+from souv import cypher, diff, html, jsonld, sqlite, validate
 from souv import box as box_module
 from souv.box import EXPORT, Box, uid
 from souv.cli import main
@@ -155,6 +155,22 @@ class SouvTests(unittest.TestCase):
         self.assertEqual(cypher.word_type("wohnte in Köln?"), "WOHNTE_IN_KÖLN")
         self.assertEqual(cypher.name("odd `name`"), "`odd ``name```")
 
+    def test_the_database_holds_the_box(self):
+        import sqlite3
+        box = Box(SAMPLE)
+        path = os.path.join(self.tmp, "box.sqlite")
+        with open(path, "wb") as f:
+            f.write(sqlite.export(box))
+        db = sqlite3.connect(path)
+        self.assertEqual(db.execute("SELECT count(*) FROM items").fetchone()[0], len(box.items))
+        self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+        views = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'view'")]
+        self.assertEqual(len(views), len(box.classes), "a view per class")
+        for view in views:
+            db.execute(f"SELECT * FROM {sqlite.quote(view)}").fetchall()
+        self.assertEqual(sqlite.literal("it's"), "'it''s'")
+        self.assertEqual((sqlite.literal(True), sqlite.literal(8.1), sqlite.literal(None)), ("1", "8.1", "NULL"))
+
     def test_the_version_is_pyprojects(self):
         import souv
         with open(os.path.join(HERE, "..", "pyproject.toml"), encoding="utf-8") as f:
@@ -198,6 +214,14 @@ class SouvTests(unittest.TestCase):
                 with open(page, "wb") as f:
                     f.write(made)
             with self.subTest(page), open(page, "rb") as f:
+                self.assertEqual(f.read(), made)
+            # The SQL too, byte for byte: the app's port is held to it.
+            script = os.path.join(SIBLINGS, "box-fixtures/expected", name.replace(".ro-crate-metadata.json", ".sql"))
+            made = sqlite.script(Box(path))
+            if os.environ.get("UPDATE_FIXTURES"):
+                with open(script, "wb") as f:
+                    f.write(made)
+            with self.subTest(script), open(script, "rb") as f:
                 self.assertEqual(f.read(), made)
             # The Cypher too, byte for byte: the app's port is held to it.
             script = os.path.join(SIBLINGS, "box-fixtures/expected", name.replace(".ro-crate-metadata.json", ".cypher"))
