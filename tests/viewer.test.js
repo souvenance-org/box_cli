@@ -121,3 +121,9 @@ test('RTF and a calendar as Apple writes them', () => {
     'BEGIN:VEVENT', 'DTSTART;TZID=Europe/Amsterdam:20260712T140000', 'DTEND;TZID=Europe/Amsterdam:20260712T170000', 'END:VEVENT'].join('\r\n');
   assert.deepStrictEqual(M.icsDates(ics), ['2026-07-12T14:00:00', '2026-07-12T17:00:00']);
 });
+
+test('a table with semicolons', () => {
+  assert.strictEqual(M.separator('csv', 'Naam;Leeftijd\r\nOma;90\r\n'), ';');
+  assert.deepStrictEqual([M.separator('csv', 'a,b;c'), M.separator('csv', 'alone'), M.separator('tsv', 'a;b')], [',', ',', '\t']);
+  assert.deepStrictEqual(M.csv('Naam;Leeftijd\nOma;90\n', ';')[0], ['Naam', 'Leeftijd']);
+});

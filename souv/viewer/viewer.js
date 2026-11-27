@@ -295,7 +295,7 @@
       return h('div', {}, nodes.map(build));
     }
     if (ext === 'csv' || ext === 'tsv') {
-      const rows = M.csv(text, ext === 'tsv' ? '\t' : ',');
+      const rows = M.csv(text, M.separator(ext, text));
       if (!rows.length) return null;
       return h('table', { class: 'sv-plain' }, h('thead', {}, h('tr', {}, rows[0].map((c) => h('th', {}, c)))),
         h('tbody', {}, rows.slice(1, 501).map((r) => h('tr', {}, r.map((c) => h('td', {}, c))))));

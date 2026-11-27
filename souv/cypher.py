@@ -22,8 +22,12 @@ def literal(value):
 
 
 def when(text):
-    """A date as Cypher's date() or datetime(): a day alone is a date."""
-    return f"date({literal(text)})" if len(text) == 10 else f"datetime({literal(text)})"
+    """A date as Cypher's date(), datetime() or localdatetime(): a day alone is a date, a time with a zone (Z, +01:00) a
+    datetime, and a time without one, as a calendar's TZID gives it, a localdatetime: datetime() would read it as UTC."""
+    if len(text) == 10:
+        return f"date({literal(text)})"
+    zoned = text.endswith("Z") or re.search(r"[+-]\d\d:?\d\d$", text)
+    return f"{'datetime' if zoned else 'localdatetime'}({literal(text)})"
 
 
 def word_type(label):

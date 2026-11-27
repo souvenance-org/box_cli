@@ -434,6 +434,15 @@
   }
 
   /** Rows of a CSV or TSV, quotes as RFC 4180 has them. */
+  /** A table's separator, as the app chooses it: a tab for .tsv, else whichever of comma, semicolon and tab its first
+   *  line has most of, a tie a comma (Excel and Numbers write semicolons where a decimal is a comma). */
+  function separator(ext, text) {
+    if (ext === 'tsv') return '\t';
+    const first = (text || '').split('\n', 1)[0];
+    const count = (ch) => first.split(ch).length - 1;
+    return [',', ';', '\t'].reduce((best, ch) => (count(ch) > count(best) ? ch : best));
+  }
+
   function csv(text, separator = ',') {
     const rows = [];
     let row = [], field = '', quoted = false;
@@ -476,7 +485,7 @@
     return m ? m[1].replace(/&amp;/g, '&') : null;
   }
 
-  const api = { open, unzip, zipSource, embeddedSource, memorySource, markdown, rtf, csv, icsDates, linkURL,
+  const api = { open, unzip, zipSource, embeddedSource, memorySource, markdown, rtf, csv, separator, icsDates, linkURL,
     link, inline, uid, types, extension, READS, STUBS };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SouvModel = api;

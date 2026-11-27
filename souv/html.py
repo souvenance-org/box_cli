@@ -177,6 +177,16 @@ def rtf(source, level=4):
     return "\n".join(out).encode("utf-16", "surrogatepass").decode("utf-16", "replace")
 
 
+def separator(extension, text):
+    """A table's separator, as the app chooses it (CSVTable.detectSeparator): a tab for .tsv, else whichever of comma,
+    semicolon and tab its first line has most of, a tie a comma. Excel and Numbers write semicolons where a decimal
+    is a comma (Dutch, German, French)."""
+    if extension == "tsv":
+        return "\t"
+    first = text.split("\n", 1)[0]
+    return max([",", ";", "\t"], key=first.count)
+
+
 def plain(text):
     return "\n".join(f"<p>{esc(p.strip())}</p>" for p in re.split(r"\n\s*\n", text) if p.strip())
 
@@ -203,7 +213,8 @@ def body(box, item):
     if extension == "txt":
         return plain(read())
     if extension in ("csv", "tsv"):
-        rows = list(csv.reader(io.StringIO(read()), delimiter="\t" if extension == "tsv" else ","))
+        text = read()
+        rows = list(csv.reader(io.StringIO(text), delimiter=separator(extension, text)))
         if not rows:
             return ""
         cells = lambda row, tag: "".join(f"<{tag}>{esc(c)}</{tag}>" for c in row)

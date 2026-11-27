@@ -224,6 +224,18 @@ class SouvTests(unittest.TestCase):
     def test_a_calendar_with_its_time_zone(self):
         self.assertEqual(jsonld.ics_dates(self.APPLE_ICS), ("2026-07-12T14:00:00", "2026-07-12T17:00:00"))
 
+    def test_a_table_with_semicolons(self):
+        # Excel and Numbers write semicolons where a decimal is a comma; a tie, or one column, stays a comma.
+        self.assertEqual(html.separator("csv", "Naam;Leeftijd\r\nOma;90\r\n"), ";")
+        self.assertEqual((html.separator("csv", "a,b;c"), html.separator("csv", "alone"), html.separator("tsv", "a;b")), (",", ",", "\t"))
+        folder = self.box({"Leden.csv": "Naam;Leeftijd\nOma;90\n", "Leden.csv.meta.json": {"id": "D1", "type": "data", "title": "Leden"}})
+        self.assertIn("<th>Naam</th><th>Leeftijd</th>", html.export(Box(folder)).decode())
+
+    def test_a_time_without_a_zone_is_local_in_neo4j(self):
+        self.assertEqual([cypher.when(t) for t in ("2026-07-12", "2026-07-12T14:00:00Z", "2026-07-12T14:00:00+02:00", "2026-07-12T14:00:00")],
+                         ['date("2026-07-12")', 'datetime("2026-07-12T14:00:00Z")', 'datetime("2026-07-12T14:00:00+02:00")',
+                          'localdatetime("2026-07-12T14:00:00")'])
+
     def test_the_version_is_pyprojects(self):
         import souv
         with open(os.path.join(HERE, "..", "pyproject.toml"), encoding="utf-8") as f:
