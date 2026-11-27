@@ -156,7 +156,7 @@ PROFILE_BODY = """
 <li>MUST be a <code>Dataset</code> that <code>conformsTo</code> this profile, <code>{uri}</code>, and the crate MUST describe the profile as a <code>Profile</code> with its <code>version</code>.</li>
 <li>MUST have a <code>name</code>, a <code>datePublished</code> (when the Box was sent) and a <code>license</code>: an entity named by the license's URL, with its <code>name</code> and <code>description</code>, or the license's words as text when it has no URL. A Box without a license says so: <code>#all-rights-reserved</code>, a <code>CreativeWork</code> named “All rights reserved”.</li>
 <li>SHOULD have an <code>identifier</code>, a <code>PropertyValue</code> whose <code>propertyID</code> is RFC 9562 and whose <code>value</code> is the Box id as <code>urn:uuid:</code>; a <code>description</code>; a <code>contentDigest</code>, <code>sha256:</code> over the Box's files, to tell whether the crate is current; and <code>schemaVersion</code>, the Box format's.</li>
-<li>When the Box names its sender: <code>author</code> and <code>publisher</code> are the same <code>Person</code>, identified by their ORCID iD when given, with a <code>ContactPoint</code> for an email. The sender's word; nothing checks it.</li>
+<li>When the Box names its sender: <code>author</code> and <code>publisher</code> are the same <code>Person</code>, identified by their ORCID iD when given, with a <code>ContactPoint</code> for an email and an <code>affiliation</code>, an <code>Organization</code> identified by its ROR ID when given. The sender's word; nothing checks it.</li>
 <li><code>hasPart</code> lists the items' files; <code>mentions</code> lists the actions and whatever nothing else points to, so every entity is reachable from the root.</li>
 </ul>
 

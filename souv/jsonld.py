@@ -263,8 +263,8 @@ def graph(box):
                     "description": "No license: others may look, not reuse, without asking the author."}
         add(root, "license", ref(licensed["@id"]))
     # The sender as schema.org's author: their ORCID iD names them when they gave one. Their word, not checked.
-    author = contact = None
-    if memory.get("madeBy") or memory.get("email") or memory.get("orcid"):
+    author = contact = organisation = None
+    if memory.get("madeBy") or memory.get("email") or memory.get("orcid") or memory.get("affiliation"):
         orcid = str(memory.get("orcid") or "")
         author = {"@id": orcid if orcid.startswith("https://orcid.org/") else "#author", "@type": "Person"}
         add(author, "name", memory.get("madeBy"))
@@ -274,6 +274,12 @@ def graph(box):
             contact = {"@id": "#contact", "@type": "ContactPoint", "name": f"Contact {memory.get('madeBy') or memory['email']}",
                        "contactType": "Author", "email": memory["email"]}
             add(author, "contactPoint", ref("#contact"))
+        if memory.get("affiliation"):
+            # Where the sender belongs, named by its ROR ID when they gave one, as RO-Crate asks of an Organization.
+            ror = str(memory.get("ror") or "")
+            organisation = {"@id": ror if ror.startswith("https://ror.org/") else "#affiliation", "@type": "Organization",
+                            "name": memory["affiliation"]}
+            add(author, "affiliation", ref(organisation["@id"]))
         add(root, "author", ref(author["@id"]))
         # Whoever sends a Box out publishes it (Bas, 2026-11-26).
         add(root, "publisher", ref(author["@id"]))
@@ -382,7 +388,7 @@ def graph(box):
     # RO-Crate asks that the root mention each action.
     # RO-Crate asks that the profile the root conforms to is described in the crate.
     profile = {"@id": PROFILE, "@type": ["CreativeWork", "Profile"], "name": "Souvenance Box", "version": PROFILE_VERSION}
-    extras = [e for e in (identifier, licensed, contact) if e]
+    extras = [e for e in (identifier, licensed, contact, organisation) if e]
     entities = [descriptor, root, profile] + extras + ([author] if author else []) + by_id(definitions()) + by_id(words + inverses) + by_id(items.values()) + by_id(geos) + by_id(values) + by_id(relations) + by_id(files) + made
     return described(entities, root)
 

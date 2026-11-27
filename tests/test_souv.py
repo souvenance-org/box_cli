@@ -107,6 +107,12 @@ class SouvTests(unittest.TestCase):
         self.assertEqual(graph(madeBy="Anna", orcid="0000-0002-1825-0097")["./"]["author"], {"@id": "#author"},
                          "an iD not written as its URL names nobody")
         self.assertNotIn("author", graph()["./"])
+        # Where the sender belongs: an Organization, named by its ROR ID when there is one.
+        g = graph(madeBy="Anna", affiliation="Utrecht University", ror="https://ror.org/04pp8hn57")
+        self.assertEqual(g["#author"]["affiliation"], {"@id": "https://ror.org/04pp8hn57"})
+        self.assertEqual(g["https://ror.org/04pp8hn57"], {"@id": "https://ror.org/04pp8hn57", "@type": "Organization", "name": "Utrecht University"})
+        self.assertEqual(graph(madeBy="Anna", affiliation="A school", ror="04pp8hn57")["#author"]["affiliation"], {"@id": "#affiliation"},
+                         "an ID not written as its URL names nothing")
 
     def test_the_context_file_is_the_table(self):
         with open(os.path.join(HERE, "..", "context.jsonld"), encoding="utf-8") as f:
