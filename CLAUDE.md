@@ -31,7 +31,8 @@ The tests need two sibling repositories cloned next to this one: `../box-maker` 
   the plan; where they differ, the code and `../box-fixtures/Format.md` win. Sections 1–2 (goal, decisions)
   are not to be reopened without asking Bas; items marked **to confirm** mean stop and ask.
 - Never invent a field of the Box format. Known fields come from box-maker's output and `Format.md`.
-- A vocabulary change touches `OWN` in `jsonld.py`, `vocabulary.md` and `context.jsonld` together. Tests check
+- A vocabulary change touches `OWN` in `jsonld.py`, `vocabulary.md` and `context.jsonld` together, then regenerate the
+  website's page: `python3 tools/vocabulary_page.py ../Website/souvenance/ns` (a test fails while it is stale). Tests check
   `context.jsonld` against the table, each meaning against `vocabulary.md`, and that no key overrides the
   RO-Crate context (saved in `tests/ro-crate-1.3-context.jsonld`).
 

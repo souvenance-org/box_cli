@@ -139,7 +139,8 @@ else points to: RO-Crate 1.3 at RECOMMENDED (`Design/Interop.md` I1).
 ## 6. To publish
 
 1. Agree this list.
-2. Put a human-readable page and `context.jsonld` on `sunshine-it.eu/souvenance/ns`.
+2. Put a human-readable page and `context.jsonld` on `sunshine-it.eu/souvenance/ns`. *Built 2026-11-27:*
+   `tools/vocabulary_page.py` writes it, with `vocabulary.jsonld`, into `../Website/souvenance/ns/`.
 3. Claim `https://w3id.org/souvenance/` with a pull request to `perma-id/w3id.org` that redirects to that page.
 4. Generate the machine-readable definitions (`rdfs:Class` and `rdf:Property` entries with `name`,
    `description`, `rdfs:label`, `rdfs:comment`) from this list, so the exporters can include them in each Box
