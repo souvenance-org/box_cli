@@ -190,6 +190,14 @@ def exported(box):
     return {EXPORT[0]: jsonld.export(box), EXPORT[1]: html.export(box), **html.viewer_files(box)}
 
 
+def entry_for(name, when):
+    """A zip entry everyone can read once unpacked (rw-r--r--): a hand-made ZipInfo is owner-only, which a web server
+    serving the unpacked Box cannot read."""
+    info = zipfile.ZipInfo(name, when)
+    info.external_attr = 0o644 << 16
+    return info
+
+
 def derived(box, name):
     """A file the export makes, and replaces as a whole: never part of the Box itself."""
     return name in EXPORT or name.startswith(html.VIEWER) or box.is_viewer(name)
@@ -213,7 +221,7 @@ def export(args):
                     new.writestr(entry, old.read(entry))
             for name, data in made.items():
                 # A fixed date, so exporting twice gives the same file.
-                new.writestr(zipfile.ZipInfo(box.prefix + name, (1980, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
+                new.writestr(entry_for(box.prefix + name, (1980, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
         os.replace(partial, args.box)
     else:
         folder = args.box if args.in_place else args.out
@@ -257,9 +265,9 @@ def pack(args):
                     when = max(time.localtime(box.modified(name))[:6], (1980, 1, 1, 0, 0, 0))
                     # As build_box.py: an image does not deflate, stored it unpacks without inflating.
                     method = zipfile.ZIP_STORED if name.lower().endswith(IMAGES) else zipfile.ZIP_DEFLATED
-                    z.writestr(zipfile.ZipInfo(f"{box.root_name}/{name}", when), box.read(name), method)
+                    z.writestr(entry_for(f"{box.root_name}/{name}", when), box.read(name), method)
             for name, data in made.items():
-                z.writestr(zipfile.ZipInfo(f"{box.root_name}/{name}", (1980, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
+                z.writestr(entry_for(f"{box.root_name}/{name}", (1980, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
         with zipfile.ZipFile(partial) as z:
             limits(partial, z.infolist())     # what is sent can be opened (Format.md §10)
     except BaseException:

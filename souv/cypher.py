@@ -4,13 +4,9 @@ the same Box always gives the same bytes, and the app's port must give them too.
 import json
 import re
 
-from .box import place as place_of, types, uid
+from .box import place as place_of, reads, uid
 from .jsonld import ics_dates, urn
 
-# A built-in relation type by its word (Format.md §6), as a relationship type reads it.
-WORDS = {"contains_person": "shows", "at_place": "is at", "at_event": "is part of", "is_source_for": "is the source for",
-         "related": "is related to", "with_person": "is with", "parent_of": "is parent of", "instance_of": "is a",
-         "subclass_of": "is a kind of", "cites": "cites"}
 # The keys every item may have; a property of the Box with one of these names gets " (property)" after it.
 FIXED = {"id", "box", "title", "type", "created", "modified", "note", "tags", "url", "location", "start", "end"}
 
@@ -117,8 +113,7 @@ def statements(box):
         if source not in box.items or target not in box.items:
             continue
         row = box.row_of(r)
-        kind = r.get("type") or (types(r) or ["related"])[0]
-        said = row.get("label") if row else WORDS.get(kind, "is related to")
+        said = row.get("label") if row else reads(r)
         fields = [f"word: {literal(said)}"]
         if isinstance(r.get("created"), str) and r["created"]:
             fields.append(f"created: {when(r['created'])}")

@@ -171,6 +171,24 @@ class SouvTests(unittest.TestCase):
         self.assertEqual(sqlite.literal("it's"), "'it''s'")
         self.assertEqual((sqlite.literal(True), sqlite.literal(8.1), sqlite.literal(None)), ("1", "8.1", "NULL"))
 
+    def test_a_stray_hidden_file_beside_the_box_folder_is_ignored(self):
+        # zip -r from the folder above can take its .DS_Store along: the Box is still the one folder.
+        mem = os.path.join(self.tmp, "stray.mem")
+        with zipfile.ZipFile(SAMPLE) as src, zipfile.ZipFile(mem, "w") as out:
+            out.writestr(".DS_Store", b"\0")
+            for info in src.infolist():
+                out.writestr(info, src.read(info))
+        box = Box(mem)
+        self.assertEqual((box.prefix, box.memory.get("name")), (Box(SAMPLE).prefix, "Box maker sample"))
+
+    def test_a_packed_box_unpacks_readable_by_everyone(self):
+        # A web server serving the unpacked Box runs as another user: owner-only files would not open there.
+        self.assertEqual(self.run_quiet("unpack", SAMPLE, self.tmp)[0], 0)
+        folder = os.path.join(self.tmp, "Box maker sample")
+        self.assertEqual(self.run_quiet("pack", folder)[0], 0)
+        with zipfile.ZipFile(folder + ".mem") as z:
+            self.assertEqual({oct(i.external_attr >> 16) for i in z.infolist()}, {oct(0o644)})
+
     def test_the_version_is_pyprojects(self):
         import souv
         with open(os.path.join(HERE, "..", "pyproject.toml"), encoding="utf-8") as f:

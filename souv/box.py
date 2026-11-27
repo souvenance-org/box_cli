@@ -68,6 +68,20 @@ def place(meta):
     return found
 
 
+# How a built-in relation type reads from each end (Format.md §6): one table for every export.
+READS = {"contains_person": ("shows", "is in"), "at_place": ("is at", "is the place of"),
+         "at_event": ("is part of", "includes"), "is_source_for": ("is the source for", "is based on"),
+         "related": ("is related to", "is related to"), "with_person": ("is with", "is with"),
+         "parent_of": ("is parent of", "is child of"), "instance_of": ("is a", "has the example"),
+         "subclass_of": ("is a kind of", "has the kind"), "cites": ("cites", "is cited by")}
+
+
+def reads(relation, backwards=False):
+    """A built-in relation's word, from its from end or backwards: the first of its types that has one, else related."""
+    kind = next((t for t in [relation.get("type")] + types(relation) if t in READS), "related")
+    return READS[kind][backwards]
+
+
 def uid(value):
     return str(value).upper()
 
@@ -85,7 +99,8 @@ class Box:
             self._zip = zipfile.ZipFile(path)
             limits(path, self._zip.infolist())
             self._entries = {entry_name(i): i for i in self._zip.infolist() if not i.is_dir()}
-            names = [n for n in self._entries if not n.startswith("__MACOSX/")]
+            # Hidden files (.DS_Store, a Mac's ._name) never were items, and do not count when finding the Box's folder.
+            names = [n for n in self._entries if not n.startswith("__MACOSX/") and not any(p.startswith(".") for p in n.split("/"))]
             if any(n.startswith("/") or ".." in n.split("/") for n in names):
                 raise BoxError(f"{path}: an entry points outside the Box")
             tops = {n.split("/")[0] for n in names if "/" in n}
@@ -94,7 +109,6 @@ class Box:
                 names = [n[len(self.prefix):] for n in names]
         else:
             raise BoxError(f"{path}: not a .mem or a Box folder")
-        # Hidden files (.DS_Store, a Mac's ._name) never were items.
         self.names = sorted(n for n in names if not any(p.startswith(".") for p in n.split("/")))
         self.root_name = self.prefix.rstrip("/") or os.path.basename(os.path.abspath(path))
         if self._zip and not self.prefix:
@@ -190,7 +204,14 @@ class Box:
 
     def classes_of(self, item):
         """Every class the item is one of: what it "is a", and all those are a kind of (as Ontology.misfits)."""
-        seen, todo = set(), list(self.is_a.get(item, []))
+        return self._up(self.is_a.get(item, []))
+
+    def kinds_of(self, cls):
+        """Every class the class is a kind of, all the way up."""
+        return self._up(self.kind_of.get(cls, []))
+
+    def _up(self, start):
+        seen, todo = set(), list(start)
         while todo:
             found = todo.pop()
             if found not in seen:

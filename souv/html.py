@@ -11,7 +11,7 @@ import json
 import re
 from html import escape as esc
 
-from .box import STUBS, VIEWER_MARK, VIEWER_PAGE, place as place_of, types, uid
+from .box import STUBS, VIEWER_MARK, VIEWER_PAGE, place as place_of, reads, types, uid
 from .jsonld import file_id, ics_dates, link_url
 
 VIEWER = "ro-crate-preview_files/"
@@ -20,11 +20,6 @@ VIEWER_FILES = ("model.js", "viewer.js", "viewer.css")
 TEXT = ("json", "jsonl", "md", "markdown", "txt", "rtf", "csv", "tsv", "ics", "vcf", "vcard", "webloc")
 
 # Format.md §6: how a built-in relation reads from each end.
-READS = {"contains_person": ("shows", "is in"), "at_place": ("is at", "is the place of"),
-         "at_event": ("is part of", "includes"), "is_source_for": ("is the source for", "is based on"),
-         "related": ("is related to", "is related to"), "with_person": ("is with", "is with"),
-         "parent_of": ("is parent of", "is child of"), "instance_of": ("is a", "has the example"),
-         "subclass_of": ("is a kind of", "has the kind"), "cites": ("cites", "is cited by")}
 SAFE_LINK = re.compile(r"(https?://|mailto:)", re.I)
 CSS = """body{font:17px/1.5 Georgia,serif;max-width:46rem;margin:2rem auto;padding:0 1rem;color:#222;background:#fff}
 h1,h2,h3,h4,h5,h6,nav,table,.meta{font-family:system-ui,sans-serif}h2{margin-top:3rem;border-bottom:1px solid #ccc}
@@ -220,8 +215,7 @@ def reading(box, r, backwards):
     if row or r.get("label"):
         label, inverse = (row or r).get("label"), (row or r).get("inverse")
         return (inverse or f"← {label}") if backwards else label
-    kind = next((t for t in [r.get("type")] + types(r) if t in READS), "related")
-    return READS[kind][backwards]
+    return reads(r, backwards)
 
 
 def shown(value, row=None):

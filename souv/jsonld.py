@@ -4,7 +4,7 @@ import plistlib
 import re
 
 from . import __version__
-from .box import STUBS, place as place_of, types, uid
+from .box import STUBS, place as place_of, reads, types, uid
 
 NS = "https://w3id.org/souvenance/ns#"
 RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
@@ -150,12 +150,11 @@ def first_paragraph(markdown):
 
 
 def reading(box, relation, iri):
-    """How the relation's word reads from its start: the row's label, else the built-in word's meaning."""
+    """How the relation's word reads from its start: the row's label, else the built-in word as the page reads it."""
     row = box.row_of(relation)
     if row:
         return row.get("label")
-    return {RDF + "type": "is a", "http://www.w3.org/2000/01/rdf-schema#subClassOf": "is a kind of",
-            "http://schema.org/citation": "cites"}.get(iri) or OWN.get(iri.rsplit("#", 1)[-1], "is related to")
+    return reads(relation)
 
 
 def word_key(box, relation):

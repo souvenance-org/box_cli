@@ -6,7 +6,7 @@ import os
 import sqlite3
 import tempfile
 
-from .box import place as place_of, types, uid
+from .box import place as place_of, reads, types, uid
 from .jsonld import ics_dates, urn
 
 TABLES = """CREATE TABLE box (id TEXT PRIMARY KEY, name TEXT, license TEXT);
@@ -18,10 +18,6 @@ CREATE TABLE relations (id TEXT PRIMARY KEY, "from" TEXT NOT NULL REFERENCES ite
 CREATE TABLE item_values (item TEXT NOT NULL REFERENCES items(id), property TEXT NOT NULL, as_text TEXT, as_number NUMERIC, as_date TEXT, as_bool INTEGER);
 CREATE TABLE relation_values (relation TEXT NOT NULL REFERENCES relations(id), property TEXT NOT NULL, as_text TEXT, as_number NUMERIC, as_date TEXT, as_bool INTEGER);"""
 RESERVED = {"box", "items", "tags", "classes", "words", "relations", "item_values", "relation_values"}
-# A built-in relation type by its word (Format.md §6), as cypher.py names them.
-WORDS = {"contains_person": "shows", "at_place": "is at", "at_event": "is part of", "is_source_for": "is the source for",
-         "related": "is related to", "with_person": "is with", "parent_of": "is parent of", "instance_of": "is a",
-         "subclass_of": "is a kind of", "cites": "cites"}
 COLUMN = {"integer": "as_number", "number": "as_number", "date": "as_date", "yes_no": "as_bool"}
 
 
@@ -100,8 +96,7 @@ def statements(box):
         if source not in box.items or target not in box.items:
             continue
         row = box.row_of(r)
-        kind = r.get("type") or (types(r) or ["related"])[0]
-        cells = [urn(r["id"]), urn(source), urn(target), row.get("label") if row else WORDS.get(kind, "is related to"),
+        cells = [urn(r["id"]), urn(source), urn(target), row.get("label") if row else reads(r),
                  urn(r["relation"]) if row else None, " ".join(types(r)) or None, text(r.get("note")), text(r.get("created"))]
         yield f"INSERT INTO relations VALUES ({', '.join(literal(c) for c in cells)});"
         yield from values(box, "relation_values", urn(r["id"]), r.get("properties"))
@@ -114,7 +109,7 @@ def statements(box):
         taken.add(name.casefold())
         titles[c] = name
     for c, name in titles.items():
-        above = {c} | _kinds(box, c)
+        above = {c} | box.kinds_of(c)
         rows = sorted((r for r in box.rows.values() if "value" in r and r.get("domain") and uid(r["domain"]) in above),
                       key=lambda r: (str(r.get("label")), uid(r["id"])))
         columns = ["i.id", "i.title"] + [
@@ -123,16 +118,6 @@ def statements(box):
         yield (f"CREATE VIEW {quote(name)} AS SELECT {', '.join(columns)} FROM items i JOIN classes c ON c.item = i.id "
                f"WHERE c.class = {literal(urn(c))};")
 
-
-def _kinds(box, c):
-    """What the class is a kind of, all the way up."""
-    seen, todo = set(), list(box.kind_of.get(c, []))
-    while todo:
-        k = todo.pop()
-        if k not in seen:
-            seen.add(k)
-            todo += box.kind_of.get(k, [])
-    return seen
 
 
 def script(box):
