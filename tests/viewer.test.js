@@ -112,3 +112,12 @@ test('an entry that unpacks to more than it says is refused', async () => {
   const entries = await M.unzip(zip);
   await assert.rejects(entries.get('Box/memory.json')(), /more than it says/);
 });
+
+test('RTF and a calendar as Apple writes them', () => {
+  const flat = (n) => (typeof n === 'string' ? n : (n.c || []).map(flat).join(''));
+  const rtf = "{\\rtf1\\ansi\\ansicpg1252\\cocoartf2822\n\\f0\\fs24 \\cf0 \\uc0\\u8220 Hello\\u8221  from Caf\\'e9 \\u55357 \\u56832 \\par}";
+  assert.strictEqual(M.rtf(rtf).map(flat).join(''), '“Hello” from Café \u{1F600}');
+  const ics = ['BEGIN:VCALENDAR', 'BEGIN:VTIMEZONE', 'BEGIN:DAYLIGHT', 'DTSTART:19810329T020000', 'END:DAYLIGHT', 'END:VTIMEZONE',
+    'BEGIN:VEVENT', 'DTSTART;TZID=Europe/Amsterdam:20260712T140000', 'DTEND;TZID=Europe/Amsterdam:20260712T170000', 'END:VEVENT'].join('\r\n');
+  assert.deepStrictEqual(M.icsDates(ics), ['2026-07-12T14:00:00', '2026-07-12T17:00:00']);
+});

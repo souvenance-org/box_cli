@@ -377,7 +377,7 @@
   /** The RTF box-maker writes: sizes as headings, bullets, bold, italic. Richer RTF comes out as its text. */
   function rtf(source, level = 3) {
     const paragraphs = [], stack = [];
-    let runs = [], state = { b: false, i: false, fs: 24, skip: false }, size = null, skipFallback = 0;
+    let runs = [], state = { b: false, i: false, fs: 24, skip: false, uc: 1 }, size = null, skipFallback = 0;
     const cp1252 = new TextDecoder('windows-1252');
     const text = (chars) => {
       if (skipFallback) { const n = skipFallback; skipFallback = Math.max(0, n - chars.length); chars = chars.slice(n); }
@@ -398,7 +398,8 @@
         else if (word === 'par') end();
         else if (word === 'b' || word === 'i') state[word] = number !== '0';
         else if (word === 'fs' && number) state.fs = Number(number);
-        else if (word === 'u' && number) { text(String.fromCharCode(((Number(number) % 65536) + 65536) % 65536)); skipFallback = 1; }
+        else if (word === 'uc' && number) state.uc = Number(number);   // fallback characters after each \u: Apple writes \uc0
+        else if (word === 'u' && number) { text(String.fromCharCode(((Number(number) % 65536) + 65536) % 65536)); skipFallback = state.uc; }
         else if (word === 'tab' || word === 'line') text(' ');
       } else if (hexed) text(cp1252.decode(new Uint8Array([parseInt(hexed, 16)])));
       else if (symbol === '*') state.skip = true;
@@ -453,6 +454,9 @@
 
   /** DTSTART and DTEND as ISO 8601; a time without a zone stays without one. */
   function icsDates(text) {
+    // Only inside VEVENT: a calendar file's time zones come first and have DTSTART lines of their own.
+    const event = /BEGIN:VEVENT([\s\S]*?)END:VEVENT/.exec(text || '');
+    if (event) text = event[1];
     const found = {};
     const re = /^(DTSTART|DTEND)[^:\r\n]*:(\d{8})(?:T(\d{6})(Z?))?/gm;
     let m;

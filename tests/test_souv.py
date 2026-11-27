@@ -208,6 +208,22 @@ class SouvTests(unittest.TestCase):
         box = Box(SAMPLE)
         self.assertEqual({p: box.size(p) for p in box.content}, {p: len(box.read(p)) for p in box.content})
 
+    # Files as Apple's apps write them, not as our scripts do: RTF with \uc0 and an emoji, a calendar with its time zone.
+    APPLE_RTF = "{\\rtf1\\ansi\\ansicpg1252\\cocoartf2822\n\\f0\\fs24 \\cf0 \\uc0\\u8220 Hello\\u8221  from Caf\\'e9 \\u55357 \\u56832 \\par}"
+    APPLE_ICS = "\r\n".join(["BEGIN:VCALENDAR", "BEGIN:VTIMEZONE", "TZID:Europe/Amsterdam", "BEGIN:DAYLIGHT",
+                             "DTSTART:19810329T020000", "END:DAYLIGHT", "END:VTIMEZONE", "BEGIN:VEVENT",
+                             "DTSTART;TZID=Europe/Amsterdam:20260712T140000", "DTEND;TZID=Europe/Amsterdam:20260712T170000",
+                             "END:VEVENT", "END:VCALENDAR"])
+
+    def test_rtf_as_apple_writes_it(self):
+        self.assertEqual(html.rtf(self.APPLE_RTF), "<p>“Hello” from Café \U0001F600</p>")
+        self.assertEqual(html.rtf("{\\rtf1\\uc1 a\\u55357?b\\par}"), "<p>a�b</p>", "half an emoji is a replacement character")
+        folder = self.box({"Trip.rtf": self.APPLE_RTF, "Trip.rtf.meta.json": {"id": "N1", "type": "note", "title": "Trip"}})
+        html.export(Box(folder))     # an emoji does not stop the page
+
+    def test_a_calendar_with_its_time_zone(self):
+        self.assertEqual(jsonld.ics_dates(self.APPLE_ICS), ("2026-07-12T14:00:00", "2026-07-12T17:00:00"))
+
     def test_the_version_is_pyprojects(self):
         import souv
         with open(os.path.join(HERE, "..", "pyproject.toml"), encoding="utf-8") as f:

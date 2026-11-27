@@ -102,7 +102,7 @@ SKIPPED = {"fonttbl", "colortbl", "stylesheet", "info", "pict", "object", "heade
 def rtf(source, level=4):
     """The RTF box-maker writes: sizes as headings, bullets, bold, italic. Richer RTF comes out as its text."""
     paragraphs, runs, stack = [], [], []
-    state = {"b": False, "i": False, "fs": 24, "skip": False}
+    state = {"b": False, "i": False, "fs": 24, "skip": False, "uc": 1}
     size, skip_fallback, pos = None, 0, 0
 
     def text(chars):
@@ -137,9 +137,11 @@ def rtf(source, level=4):
                 state[word] = number != "0"
             elif word == "fs" and number:
                 state["fs"] = int(number)
+            elif word == "uc" and number:
+                state["uc"] = int(number)       # how many fallback characters follow each \u: Apple writes \uc0
             elif word == "u" and number:
                 text(chr(int(number) % 65536))
-                skip_fallback = 1
+                skip_fallback = state["uc"]
             elif word in ("tab", "line"):
                 text(" ")
         elif hexed:
@@ -171,7 +173,8 @@ def rtf(source, level=4):
             out.append(f"<p>{body}</p>")
     if listing:
         out.append("</ul>")
-    return "\n".join(out)
+    # An emoji comes as two \u, the halves of one UTF-16 character: joined here; a half alone becomes U+FFFD.
+    return "\n".join(out).encode("utf-16", "surrogatepass").decode("utf-16", "replace")
 
 
 def plain(text):

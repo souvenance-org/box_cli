@@ -118,7 +118,10 @@ def one(values):
 
 
 def ics_dates(text):
-    """DTSTART and DTEND as ISO 8601; a time without a zone stays without one."""
+    """DTSTART and DTEND of the first event as ISO 8601; a time without a zone stays without one. Only inside VEVENT: a
+    calendar file's time zones come first and have DTSTART lines of their own (when summer time began)."""
+    event = re.search(r"BEGIN:VEVENT(.*?)END:VEVENT", text, re.S)
+    text = event.group(1) if event else text
     found = {}
     for key, day, time, zone in re.findall(r"^(DTSTART|DTEND)[^:\r\n]*:(\d{8})(?:T(\d{6})(Z?))?", text, re.M):
         iso = f"{day[:4]}-{day[4:6]}-{day[6:]}"
