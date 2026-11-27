@@ -11,7 +11,7 @@ their own ids.
 |---|---|
 | Namespace | `https://w3id.org/souvenance/ns#` (provisional until the w3id redirect exists) |
 | Context file | `context.jsonld`, embedded in every exported Box so it reads offline |
-| Target | RO-Crate 1.3, which is based on schema.org |
+| Target | RO-Crate 1.3, which is based on schema.org (RO-Crate Metadata Specification 1.3, https://doi.org/10.5281/zenodo.20720080) |
 | Rule | Terms are only added. The meaning of a published term never changes. |
 
 ## 1. Classes

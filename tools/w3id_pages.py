@@ -219,7 +219,7 @@ ul {{ padding-left: 1.2em; }} li {{ margin-bottom: 0.6em; }}
 <div class="scroll"><table>
 <tr><th>Profile</th><td><code>{uri}</code></td></tr>
 <tr><th>Version</th><td>{jsonld.PROFILE_VERSION}, {PUBLISHED}</td></tr>
-<tr><th>Profile of</th><td><a href="{jsonld.CRATE}">RO-Crate 1.3</a></td></tr>
+<tr><th>Profile of</th><td><a href="{jsonld.CRATE}">RO-Crate 1.3</a>: Sefton, Ó Carragáin, Soiland-Reyes et al., RO-Crate Metadata Specification 1.3, <a href="https://doi.org/10.5281/zenodo.20720080">doi:10.5281/zenodo.20720080</a></td></tr>
 <tr><th>Vocabulary</th><td><a href="../../ns/index.html">Souvenance vocabulary</a>, <code>{jsonld.NS}</code></td></tr>
 <tr><th>As data</th><td><a href="ro-crate-metadata.json"><code>ro-crate-metadata.json</code></a>, this profile as a Profile Crate</td></tr>
 </table></div>
@@ -250,7 +250,8 @@ def profile_crate():
          "value": jsonld.PROFILE, "url": jsonld.PROFILE},
         {"@id": "index.html", "@type": "File", "name": "Souvenance Box profile", "encodingFormat": "text/html",
          "contentSize": str(len(profile_page().encode())), "description": "The profile, for people."},
-        {"@id": jsonld.CRATE, "@type": ["CreativeWork", "Profile"], "name": "RO-Crate Metadata Specification 1.3", "version": "1.3"},
+        {"@id": jsonld.CRATE, "@type": ["CreativeWork", "Profile"], "name": "RO-Crate Metadata Specification 1.3", "version": "1.3",
+         "identifier": "https://doi.org/10.5281/zenodo.20720080"},
         {"@id": "https://creativecommons.org/licenses/by/4.0/", "@type": "CreativeWork", "name": "Creative Commons Attribution 4.0 International",
          "description": "CC BY 4.0: share and adapt, with credit."},
         {"@id": "https://sunshine-it.eu/", "@type": "Organization", "name": "Sunshine IT", "url": "https://sunshine-it.eu/"},
