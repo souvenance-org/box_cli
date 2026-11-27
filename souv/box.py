@@ -121,6 +121,12 @@ class Box:
         with open(os.path.join(self.path, name), "rb") as f:
             return f.read()
 
+    def size(self, name):
+        """The file's size in bytes, from the zip's directory or the file system: no need to read it."""
+        if self._zip:
+            return self._entries[self.prefix + name].file_size
+        return os.path.getsize(os.path.join(self.path, name))
+
     def is_viewer(self, name):
         """Whether the file is the viewer page the export made, not the Box's own."""
         return name == VIEWER_PAGE and VIEWER_MARK.encode() in self.read(name)[:2048]

@@ -371,7 +371,7 @@ def graph(box):
     for path in box.content:
         if path.endswith(STUBS):
             continue
-        e = {"@id": file_id(path), "@type": "File", "name": path.rsplit("/", 1)[-1], "contentSize": str(len(box.read(path))),
+        e = {"@id": file_id(path), "@type": "File", "name": path.rsplit("/", 1)[-1], "contentSize": str(box.size(path)),
              "description": f"The file of “{title(by_path[path]['id'])}”" if path in by_path else "A file of the Box"}
         add(e, "encodingFormat", MEDIA.get(path.rsplit(".", 1)[-1].lower()))
         add(e, "about", ref(urn(by_path[path]["id"])) if path in by_path else None)

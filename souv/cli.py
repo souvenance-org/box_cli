@@ -215,13 +215,19 @@ def export(args):
     if args.in_place and os.path.isfile(args.box):
         # A new zip beside the old one, renamed over it only when complete; entries keep their order and compression.
         partial = args.box + ".partial"
-        with zipfile.ZipFile(args.box) as old, zipfile.ZipFile(partial, "w") as new:
-            for entry in old.infolist():
-                if not (entry_name(entry).startswith(box.prefix) and derived(box, entry_name(entry)[len(box.prefix):])):
-                    new.writestr(entry, old.read(entry))
-            for name, data in made.items():
-                # A fixed date, so exporting twice gives the same file.
-                new.writestr(entry_for(box.prefix + name, (1980, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
+        try:
+            with zipfile.ZipFile(args.box) as old, zipfile.ZipFile(partial, "w") as new:
+                for entry in old.infolist():
+                    if not (entry_name(entry).startswith(box.prefix) and derived(box, entry_name(entry)[len(box.prefix):])):
+                        new.writestr(entry, old.read(entry))
+                for name, data in made.items():
+                    # A fixed date, so exporting twice gives the same file.
+                    new.writestr(entry_for(box.prefix + name, (1980, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
+        except BaseException:
+            # The Box stays as it was, and nothing half-written is left beside it (as pack).
+            if os.path.exists(partial):
+                os.remove(partial)
+            raise
         os.replace(partial, args.box)
     else:
         folder = args.box if args.in_place else args.out

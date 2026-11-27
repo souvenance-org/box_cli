@@ -189,6 +189,25 @@ class SouvTests(unittest.TestCase):
         with zipfile.ZipFile(folder + ".mem") as z:
             self.assertEqual({oct(i.external_attr >> 16) for i in z.infolist()}, {oct(0o644)})
 
+    def test_a_failed_export_in_place_leaves_the_box_as_it_was(self):
+        mem = os.path.join(self.tmp, "sample.mem")
+        shutil.copy(SAMPLE, mem)
+        before = open(mem, "rb").read()
+        real = zipfile.ZipFile.writestr
+        def full_disk(self, *args, **kwargs):
+            raise OSError(28, "No space left on device")
+        zipfile.ZipFile.writestr = full_disk
+        try:
+            self.assertNotEqual(self.run_quiet("export", mem, "--in-place")[0], 0, "the CLI reports the failure")
+        finally:
+            zipfile.ZipFile.writestr = real
+        self.assertEqual(open(mem, "rb").read(), before)
+        self.assertFalse(os.path.exists(mem + ".partial"))
+
+    def test_a_file_size_needs_no_reading(self):
+        box = Box(SAMPLE)
+        self.assertEqual({p: box.size(p) for p in box.content}, {p: len(box.read(p)) for p in box.content})
+
     def test_the_version_is_pyprojects(self):
         import souv
         with open(os.path.join(HERE, "..", "pyproject.toml"), encoding="utf-8") as f:
