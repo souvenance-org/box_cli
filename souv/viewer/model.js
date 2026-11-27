@@ -54,8 +54,21 @@
         const data = bytes.subarray(start, start + packed);
         if (method === 0) return data;
         if (method !== 8) throw new Error(`${name} is neither stored nor deflated.`);
-        const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-        return new Uint8Array(await new Response(stream).arrayBuffer());
+        // Counted as it comes, so an entry that lies about its size cannot unpack past the limits checked above.
+        const reader = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+        const chunks = [];
+        let got = 0;
+        for (let part = await reader.read(); !part.done; part = await reader.read()) {
+          got += part.value.length;
+          if (got > size) {
+            await reader.cancel();
+            throw new Error(`${name} unpacks to more than it says.`);
+          }
+          chunks.push(part.value);
+        }
+        const out = new Uint8Array(got);
+        chunks.reduce((at, chunk) => (out.set(chunk, at), at + chunk.length), 0);
+        return out;
       });
     }
     if (total > LIMITS.bytes) throw new Error('This package unpacks to more than 2 GiB.');
@@ -65,15 +78,15 @@
   // ── The Box ───────────────────────────────────────────────────────────────────────────────────────────────
   // source: {names: [paths], read(path) → Promise<Uint8Array> or null when not at hand, url(path) → string or Promise}
   async function open(source) {
-    let names = source.names.filter((n) => !n.startsWith('__MACOSX/'));
+    // Hidden files (.DS_Store, a Mac's ._name) never were items, and do not count when finding the Box's folder.
+    let names = source.names.filter((n) => !n.startsWith('__MACOSX/') && !n.split('/').some((p) => p.startsWith('.')));
     let prefix = '';
     const tops = new Set(names.filter((n) => n.includes('/')).map((n) => n.split('/')[0]));
     if (tops.size === 1 && names.every((n) => n.includes('/'))) {
       prefix = [...tops][0] + '/';
       names = names.map((n) => n.slice(prefix.length));
     }
-    // Hidden files (.DS_Store, a Mac's ._name) never were items.
-    names = names.filter((n) => !n.split('/').some((p) => p.startsWith('.'))).sort();
+    names.sort();
     const box = new Box(source, prefix, names);
     await box.load();
     return box;

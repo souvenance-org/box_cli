@@ -84,3 +84,31 @@ test('refuses what the app refuses to unpack', async () => {
   await assert.rejects(M.unzip(zip), /expands more than 100 times/);
   await assert.rejects(M.unzip(Buffer.from('not a zip at all, not even close to one')), /not a \.mem/);
 });
+
+test('a hidden file beside the Box folder does not hide the Box', async () => {
+  // zip -r from the folder above can take its .DS_Store along; souv reads such a package as its one folder too.
+  const entries = await M.unzip(fs.readFileSync(SAMPLE));
+  const names = ['.DS_Store', ...entries.keys()];
+  const box = await M.open(M.memorySource('stray', names, (p) => (p === '.DS_Store' ? new Uint8Array(1) : entries.get(p)())));
+  assert.strictEqual(box.prefix, 'Box maker sample/');
+  assert.strictEqual(box.memory.name, 'Box maker sample');
+});
+
+test('an entry that unpacks to more than it says is refused', async () => {
+  // A crafted package: one deflated entry of 3 MiB of zeros whose headers claim 1000 bytes.
+  const zlib = require('node:zlib');
+  const name = Buffer.from('Box/memory.json'), packed = zlib.deflateRawSync(Buffer.alloc(3 << 20)), claimed = 1000;
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(8, 8);
+  local.writeUInt32LE(packed.length, 18); local.writeUInt32LE(claimed, 22); local.writeUInt16LE(name.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6); central.writeUInt16LE(8, 10);
+  central.writeUInt32LE(packed.length, 20); central.writeUInt32LE(claimed, 24); central.writeUInt16LE(name.length, 28);
+  const end = Buffer.alloc(22);
+  const directory = 30 + name.length + packed.length;
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(46 + name.length, 12); end.writeUInt32LE(directory, 16);
+  const zip = Buffer.concat([local, name, packed, central, name, end]);
+  const entries = await M.unzip(zip);
+  await assert.rejects(entries.get('Box/memory.json')(), /more than it says/);
+});
