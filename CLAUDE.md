@@ -50,8 +50,9 @@ The package is flat (the multi-package layout in plan §5.2 was not adopted):
 - `diff.py` — `changes(a, b)`: what was added, removed or changed between two Boxes, per field, matched by id.
 - `validate.py` — `findings(box)` returns `(rule, where, message)` tuples; `E..` are errors, `W..` warnings
   (rules in plan §4.3). Each rule has a broken-Box case in `test_each_broken_box_trips_its_rule`.
-- `jsonld.py` / `html.py` — pure functions `export(box) -> bytes`, deterministic (no clock, no environment),
-  following the mapping in plan §6.3. The app (Souvenance) implements the same export; the two must agree
+- `jsonld.py` / `html.py` / `cypher.py` — pure functions `export(box) -> bytes`, deterministic (no clock, no environment),
+  following the mapping in plan §6.3 (`cypher.py`: a Box for Neo4j, Souvenance `Design/GraphExport.md`; the app's
+  port must give the same bytes, `box-fixtures/expected/<name>.cypher`). The app (Souvenance) implements the same export; the two must agree
   after JSON parsing (D12). `html.py` contains its own small Markdown/RTF renderers that must emit only safe
   HTML (`test_a_hostile_box_renders_as_text`).
 - `cli.py` — argparse, one function per command. Exit codes: 0 fine, 1 findings (or a difference, or no path),

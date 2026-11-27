@@ -9,7 +9,7 @@ import textwrap
 import time
 import zipfile
 
-from . import diff, html, jsonld, validate
+from . import cypher, diff, html, jsonld, validate
 from .box import EXPORT, Box, BoxError, entry_name, limits, types, uid
 
 IMAGES = (".jpg", ".jpeg", ".png", ".heic", ".gif", ".webp")
@@ -200,7 +200,7 @@ def export(args):
     if args.stdout != "jsonld":
         warn_heic(box)
     if args.stdout:
-        sys.stdout.buffer.write(jsonld.export(box) if args.stdout == "jsonld" else html.export(box))
+        sys.stdout.buffer.write({"jsonld": jsonld.export, "html": html.export, "cypher": cypher.export}[args.stdout](box))
         return 0
     made = exported(box)
     if args.in_place and os.path.isfile(args.box):
@@ -306,7 +306,8 @@ def main(argv=None):
     target = p.add_mutually_exclusive_group(required=True)
     target.add_argument("--in-place", action="store_true", help="into the Box itself")
     target.add_argument("-o", "--out", metavar="DIR")
-    target.add_argument("--stdout", choices=["jsonld", "html"])
+    target.add_argument("--stdout", choices=["jsonld", "html", "cypher"],
+                        help="one of the exports to standard output; cypher is the Box for Neo4j")
     p = commands.add_parser("viewer", help="write the standalone Box viewer (index.html and its files) into DIR")
     p.add_argument("dir"), p.set_defaults(run=viewer)
     p = commands.add_parser("unpack", help="extract the Box folder of a .mem into DIR")

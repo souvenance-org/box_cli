@@ -12,7 +12,7 @@ import tempfile
 import unittest
 import zipfile
 
-from souv import diff, html, jsonld, validate
+from souv import cypher, diff, html, jsonld, validate
 from souv import box as box_module
 from souv.box import EXPORT, Box, uid
 from souv.cli import main
@@ -141,6 +141,20 @@ class SouvTests(unittest.TestCase):
             return [e for e in graph if e["@id"].startswith("#geo-") or e.get("name") == "radius"], html.export(Box(os.path.join(self.tmp, "Box")))
         self.assertEqual(crate(feature), crate(before), "the crate and the page do not care which shape")
 
+    def test_the_cypher_names_every_item_relation_and_word(self):
+        box = Box(os.path.join(SIBLINGS, "Website/souvenance/research/apollo.mem")) if os.path.exists(
+            os.path.join(SIBLINGS, "Website/souvenance/research/apollo.mem")) else Box(SAMPLE)
+        lines = cypher.export(box).decode().splitlines()
+        statements = lines[1:]
+        self.assertTrue(lines[0].startswith("// ") and all(l.endswith(";") for l in statements))
+        self.assertEqual(sum(l.startswith("MERGE (n:Souvenance:Item ") for l in statements), len(box.items))
+        self.assertEqual(sum(l.startswith("MERGE (w:Souvenance:") for l in statements), len(box.rows))
+        both = [r for r in box.relations if uid(r["from"]) in box.items and r.get("to") and uid(r["to"]) in box.items]
+        self.assertEqual(sum("]->(b) SET r += " in l for l in statements), len(both))
+        self.assertEqual(cypher.word_type("has commander"), "HAS_COMMANDER")
+        self.assertEqual(cypher.word_type("wohnte in Köln?"), "WOHNTE_IN_KÖLN")
+        self.assertEqual(cypher.name("odd `name`"), "`odd ``name```")
+
     def test_the_version_is_pyprojects(self):
         import souv
         with open(os.path.join(HERE, "..", "pyproject.toml"), encoding="utf-8") as f:
@@ -184,6 +198,14 @@ class SouvTests(unittest.TestCase):
                 with open(page, "wb") as f:
                     f.write(made)
             with self.subTest(page), open(page, "rb") as f:
+                self.assertEqual(f.read(), made)
+            # The Cypher too, byte for byte: the app's port is held to it.
+            script = os.path.join(SIBLINGS, "box-fixtures/expected", name.replace(".ro-crate-metadata.json", ".cypher"))
+            made = cypher.export(Box(path))
+            if os.environ.get("UPDATE_FIXTURES"):
+                with open(script, "wb") as f:
+                    f.write(made)
+            with self.subTest(script), open(script, "rb") as f:
                 self.assertEqual(f.read(), made)
 
     def test_compare_jsonld_matches_by_id_and_ignores_order(self):
