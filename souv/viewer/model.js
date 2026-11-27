@@ -274,7 +274,7 @@
     pdf: 'application/pdf', m4a: 'audio/mp4', md: 'text/markdown', txt: 'text/plain', csv: 'text/csv',
   };
 
-  /** A source over bytes in memory (a dropped .mem, a picked folder): images become blob URLs, made once. */
+  /** A source over bytes in memory (a dropped .mem): images become blob URLs, made once. */
   function memorySource(name, names, read) {
     const urls = new Map();
     return {
@@ -292,12 +292,6 @@
   async function zipSource(name, buffer) {
     const entries = await unzip(buffer);
     return memorySource(name.replace(/\.(mem|zip|bin)$/i, ''), [...entries.keys()], (path) => entries.get(path)());
-  }
-
-  /** A picked folder: File objects with their webkitRelativePath. */
-  function filesSource(files) {
-    const byPath = new Map([...files].map((f) => [f.webkitRelativePath || f.name, f]));
-    return memorySource('Box', [...byPath.keys()], async (path) => new Uint8Array(await byPath.get(path).arrayBuffer()));
   }
 
   /** The Box the export put beside the page (ro-crate-preview_files/box.js): its text files, the rest by URL. */
@@ -465,7 +459,7 @@
     return m ? m[1].replace(/&amp;/g, '&') : null;
   }
 
-  const api = { open, unzip, zipSource, filesSource, embeddedSource, memorySource, markdown, rtf, csv, icsDates, linkURL,
+  const api = { open, unzip, zipSource, embeddedSource, memorySource, markdown, rtf, csv, icsDates, linkURL,
     link, inline, uid, types, extension, READS, STUBS };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SouvModel = api;

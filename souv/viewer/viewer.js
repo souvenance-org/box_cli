@@ -1,6 +1,6 @@
 /* souv viewer: Records, Connect (graph and List) and Data for any Box, as Souvenance shows them (Design/Home.md,
  * Design/Properties.md §4). Every view has filter, group, show and sort. Works from file:// and http(s)://: the Box
- * comes from ro-crate-preview_files/box.js beside an exported Box, from a dropped .mem or picked folder, or, on a
+ * comes from ro-crate-preview_files/box.js beside an exported Box, from a dropped or chosen .mem, or, on a
  * website, from ?box=<url of a .mem>. Text from the Box only ever becomes text nodes and attribute values. */
 (function () {
   'use strict';
@@ -61,13 +61,11 @@
 
   function arrive(error, message) {
     const mem = h('input', { type: 'file', accept: '.mem,.zip,.bin', hidden: true, onchange: () => mem.files[0] && openFile(mem.files[0]) });
-    const folder = h('input', { type: 'file', webkitdirectory: true, hidden: true, onchange: () => folder.files.length && load(M.filesSource(folder.files)) });
     const zone = h('div', { class: 'sv-drop' },
       h('h1', {}, 'Open a Box'),
       h('p', {}, 'Drop a .mem here, or choose one. Nothing leaves this computer: the Box is read in this page.'),
       h('button', { class: 'sv-pick', onclick: () => mem.click() }, 'Choose a .mem…'),
-      h('button', { class: 'sv-pick sv-quiet', onclick: () => folder.click() }, 'Choose a Box folder…'),
-      mem, folder,
+      mem,
       message ? h('p', {}, message) : null,
       error ? h('p', { class: 'sv-error', role: 'alert' }, String(error.message || error)) : null);
     root.replaceChildren(zone);
