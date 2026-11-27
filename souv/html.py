@@ -31,7 +31,7 @@ h1,h2,h3,h4,h5,h6,nav,table,.meta{font-family:system-ui,sans-serif}h2{margin-top
 article{margin:2rem 0;padding-top:.5rem;border-top:1px solid #eee}article:target{background:#fffbe6}
 img{max-width:100%;height:auto}table{border-collapse:collapse;font-size:.9rem}td,th{border:1px solid #ccc;padding:.2rem .5rem;text-align:left}
 .meta{font-size:.85rem;color:#555}nav a{margin-right:1rem}ul.rel{list-style:none;padding:0}
-@media(prefers-color-scheme:dark){body{background:#111;color:#ddd}a{color:#9cf}article:target{background:#332}}
+@media(prefers-color-scheme:dark){body{background:#111;color:#ddd}a{color:#9cf}.meta{color:#aaa}article:target{background:#332}}
 @media print{nav{display:none}article{break-inside:avoid}}"""
 
 

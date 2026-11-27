@@ -18,18 +18,20 @@ from souv import jsonld  # noqa: E402
 NAMES = {"rdfs:subPropertyOf": "a kind of", "owl:inverseOf": "the inverse of"}
 PREFIXES = {"http://purl.org/dc/terms/": "dcterms:", "http://xmlns.com/foaf/0.1/": "foaf:", "http://schema.org/": "schema:",
             "http://www.w3.org/1999/02/22-rdf-syntax-ns#": "rdf:", "http://www.w3.org/2000/01/rdf-schema#": "rdfs:"}
-STYLE = """:root { --bg: #fbfaf7; --ink: #1d1d1b; --muted: #6f6d66; --rule: #e3e0d8; --panel: #f2f0ea; --accent: #d0346b; }
+STYLE = """:root { --bg: #fbfaf7; --ink: #1d1d1b; --muted: #6f6d66; --rule: #e3e0d8; --panel: #f2f0ea; --accent: #b8285b; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --bg: #17171a; --ink: #ebe8e1; --muted: #a09d94; --rule: #2d2d33; --panel: #202026; }
+  :root:not([data-theme="light"]) { --bg: #17171a; --ink: #ebe8e1; --muted: #a09d94; --rule: #2d2d33; --panel: #202026; --accent: #ec6b98; }
 }
-:root[data-theme="dark"] { --bg: #17171a; --ink: #ebe8e1; --muted: #a09d94; --rule: #2d2d33; --panel: #202026; }
+:root[data-theme="dark"] { --bg: #17171a; --ink: #ebe8e1; --muted: #a09d94; --rule: #2d2d33; --panel: #202026; --accent: #ec6b98; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 19px/1.55 Charter, "Iowan Old Style", Georgia, serif; }
 main { max-width: 860px; margin: 0 auto; padding: 0 16px 120px; }
 h1 { font-size: 2.6rem; line-height: 1.1; font-weight: 600; margin: 96px 0 8px; }
 h2 { font-size: 1.5rem; font-weight: 600; margin: 64px 0 12px; }
 .lede { font-size: 1.25rem; color: var(--muted); margin-bottom: 40px; }
-a { color: var(--accent); }
+a { color: var(--accent); text-underline-offset: 2px; }
+a code { background: none; padding: 0; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 code { font: 0.82rem/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--panel); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font: 0.9rem/1.45 ui-sans-serif, system-ui, sans-serif; }
