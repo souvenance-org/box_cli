@@ -49,6 +49,25 @@ def entry_name(info):
     return info.filename
 
 
+def place(meta):
+    """An item's place as {lat, lng, radiusM}, from either shape (Format.md §4): a GeoJSON Feature, a Point with its
+    longitude first and the reach as the property radius; or the shape before it, which is this one."""
+    p = meta.get("place")
+    if not isinstance(p, dict):
+        return {}
+    if p.get("type") != "Feature":
+        return p
+    geometry = p.get("geometry") if isinstance(p.get("geometry"), dict) else {}
+    point = geometry.get("coordinates") if geometry.get("type") == "Point" else None
+    found = {}
+    if isinstance(point, list) and len(point) >= 2:
+        found["lng"], found["lat"] = point[0], point[1]
+    radius = (p.get("properties") if isinstance(p.get("properties"), dict) else {}).get("radius")
+    if radius is not None:
+        found["radiusM"] = radius
+    return found
+
+
 def uid(value):
     return str(value).upper()
 

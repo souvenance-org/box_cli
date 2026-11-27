@@ -126,6 +126,21 @@ class SouvTests(unittest.TestCase):
                 self.assertIn(f"`{term}`", words)
                 self.assertIn(meaning, words)
 
+    def test_a_place_reads_alike_in_either_shape(self):
+        feature = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [3.5683, 51.4433]},
+                   "properties": {"radius": 80, "name": "Lighthouse"}}
+        before = {"lat": 51.4433, "lng": 3.5683, "radiusM": 80, "name": "Lighthouse"}
+        self.assertEqual(box_module.place({"place": feature}), {"lat": 51.4433, "lng": 3.5683, "radiusM": 80})
+        self.assertEqual(box_module.place({"place": before}), before)
+        self.assertEqual(box_module.place({"place": {**feature, "geometry": {"type": "LineString"}}}), {"radiusM": 80}, "no point, no place")
+
+        def crate(place):
+            shutil.rmtree(os.path.join(self.tmp, "Box"), ignore_errors=True)
+            sidecar = {"id": "P1", "type": "place", "title": "Lighthouse", "created": "2026-03-01T08:00:00+01:00", "place": place}
+            graph = json.loads(jsonld.export(Box(self.box({"Lighthouse.place.json": {"id": "P1"}, "Lighthouse.place.json.meta.json": sidecar}))))["@graph"]
+            return [e for e in graph if e["@id"].startswith("#geo-") or e.get("name") == "radius"], html.export(Box(os.path.join(self.tmp, "Box")))
+        self.assertEqual(crate(feature), crate(before), "the crate and the page do not care which shape")
+
     def test_the_version_is_pyprojects(self):
         import souv
         with open(os.path.join(HERE, "..", "pyproject.toml"), encoding="utf-8") as f:

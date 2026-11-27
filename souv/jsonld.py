@@ -4,7 +4,7 @@ import plistlib
 import re
 
 from . import __version__
-from .box import STUBS, types, uid
+from .box import STUBS, place as place_of, types, uid
 
 NS = "https://w3id.org/souvenance/ns#"
 RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
@@ -334,7 +334,7 @@ def graph(box):
             start, end = ics_dates(box.read(item["path"]).decode("utf-8", "replace"))
             add(e, "startDate", start)
             add(e, "endDate", end)
-        place = meta.get("place") or {}
+        place = place_of(meta)
         if "lat" in place and "lng" in place:
             # schema.org's coordinates and GeoSPARQL's geometry in one, as RO-Crate 1.3 asks a place's geo to be.
             geos.append({"@id": f"#geo-{i.lower()}", "@type": ["GeoCoordinates", "Geometry"], "name": f"Where {meta['title']} is",

@@ -11,7 +11,7 @@ import json
 import re
 from html import escape as esc
 
-from .box import STUBS, VIEWER_MARK, VIEWER_PAGE, types, uid
+from .box import STUBS, VIEWER_MARK, VIEWER_PAGE, place as place_of, types, uid
 from .jsonld import file_id, ics_dates, link_url
 
 VIEWER = "ro-crate-preview_files/"
@@ -317,10 +317,10 @@ def export(box):
                 when.append((start, i))
         elif it["meta"].get("dateChosen") and it["meta"].get("created"):
             when.append((str(it["meta"]["created"]), i))
-    places = by_title(i for i, it in items.items() if "lat" in (it["meta"].get("place") or {}) and "lng" in it["meta"]["place"])
+    places = by_title(i for i, it in items.items() if {"lat", "lng"} <= set(place_of(it["meta"])))
 
     def place_line(i):
-        place = items[i]["meta"]["place"]
+        place = place_of(items[i]["meta"])
         lat, lng = float(place["lat"]), float(place["lng"])
         url = f"https://www.openstreetmap.org/?mlat={lat}&mlon={lng}#map=12/{lat}/{lng}"
         return f"<li>{anchor(i)} <span class=\"meta\">{lat}, {lng} · {safe_link(url, 'map')}</span></li>"
