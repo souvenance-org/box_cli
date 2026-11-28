@@ -228,6 +228,7 @@ class SouvTests(unittest.TestCase):
         # Excel and Numbers write semicolons where a decimal is a comma; a tie, or one column, stays a comma.
         self.assertEqual(html.separator("csv", "Naam;Leeftijd\r\nOma;90\r\n"), ";")
         self.assertEqual((html.separator("csv", "a,b;c"), html.separator("csv", "alone"), html.separator("tsv", "a;b")), (",", ",", "\t"))
+        self.assertEqual(html.separator("csv", "Plantings, 2021 to 2024\n\nSoort;SLG;MBN\nBeuk;1;2\n"), ";", "a title over the table")
         folder = self.box({"Leden.csv": "Naam;Leeftijd\nOma;90\n", "Leden.csv.meta.json": {"id": "D1", "type": "data", "title": "Leden"}})
         self.assertIn("<th>Naam</th><th>Leeftijd</th>", html.export(Box(folder)).decode())
 

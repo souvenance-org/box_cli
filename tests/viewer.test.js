@@ -126,4 +126,5 @@ test('a table with semicolons', () => {
   assert.strictEqual(M.separator('csv', 'Naam;Leeftijd\r\nOma;90\r\n'), ';');
   assert.deepStrictEqual([M.separator('csv', 'a,b;c'), M.separator('csv', 'alone'), M.separator('tsv', 'a;b')], [',', ',', '\t']);
   assert.deepStrictEqual(M.csv('Naam;Leeftijd\nOma;90\n', ';')[0], ['Naam', 'Leeftijd']);
+  assert.strictEqual(M.separator('csv', 'Plantings, 2021 to 2024\n\nSoort;SLG;MBN\nBeuk;1;2\n'), ';');
 });

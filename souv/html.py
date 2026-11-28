@@ -179,11 +179,11 @@ def rtf(source, level=4):
 
 def separator(extension, text):
     """A table's separator, as the app chooses it (CSVTable.detectSeparator): a tab for .tsv, else whichever of comma,
-    semicolon and tab its first line has most of, a tie a comma. Excel and Numbers write semicolons where a decimal
-    is a comma (Dutch, German, French)."""
+    semicolon and tab its first ten lines have most of, a tie a comma. Excel and Numbers write semicolons where a
+    decimal is a comma (Dutch, German, French), and a table may start under a title."""
     if extension == "tsv":
         return "\t"
-    first = text.split("\n", 1)[0]
+    first = "\n".join(text.split("\n")[:10])
     return max([",", ";", "\t"], key=first.count)
 
 
