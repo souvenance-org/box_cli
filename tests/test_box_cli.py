@@ -12,10 +12,10 @@ import tempfile
 import unittest
 import zipfile
 
-from souv import cypher, diff, html, jsonld, sqlite, validate
-from souv import box as box_module
-from souv.box import EXPORT, Box, uid
-from souv.cli import main
+from box_cli import cypher, diff, html, jsonld, sqlite, validate
+from box_cli import box as box_module
+from box_cli.box import EXPORT, Box, uid
+from box_cli.cli import main
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 from compare_jsonld import differences  # noqa: E402
@@ -39,7 +39,7 @@ def references(value):
             yield from references(v)
 
 
-class SouvTests(unittest.TestCase):
+class BoxCliTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp)
@@ -67,7 +67,7 @@ class SouvTests(unittest.TestCase):
         own = [e for e in graph if e["@id"].startswith(jsonld.NS)]
         # Plan 6.3's 56; how its items came in (the app and the action, every item says Souvenance); the three words'
         # other ends as properties of their own; Padua's reach in metres; the Souvenance profile; the Box id; the 12
-        # standard terms the crate points to (RO-Crate at RECOMMENDED, Design/Interop.md I1); souv and its export (C8).
+        # standard terms the crate points to (RO-Crate at RECOMMENDED, Design/Interop.md I1); box-cli and its export (C8).
         self.assertEqual((len(graph) - len(own), len(own)), (78, len(jsonld.OWN)))
         root = graph[1]
         mentioned = {m["@id"] for m in (root["mentions"] if isinstance(root["mentions"], list) else [root["mentions"]])}
@@ -238,9 +238,9 @@ class SouvTests(unittest.TestCase):
                           'localdatetime("2026-07-12T14:00:00")'])
 
     def test_the_version_is_pyprojects(self):
-        import souv
+        import box_cli
         with open(os.path.join(HERE, "..", "pyproject.toml"), encoding="utf-8") as f:
-            self.assertIn(f'version = "{souv.__version__}"', f.read(), "every export names souv's version")
+            self.assertIn(f'version = "{box_cli.__version__}"', f.read(), "every export names box-cli's version")
 
     def test_the_w3id_pages_are_the_tables(self):
         import w3id_pages

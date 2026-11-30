@@ -78,9 +78,9 @@ def setup():
 
 
 def check(mem, severity, work):
-    subprocess.run([sys.executable, "-m", "souv", "unpack", mem, work], cwd=REPO, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([sys.executable, "-m", "box_cli", "unpack", mem, work], cwd=REPO, check=True, stdout=subprocess.DEVNULL)
     folder = os.path.join(work, os.listdir(work)[0])
-    subprocess.run([sys.executable, "-m", "souv", "export", folder, "--in-place"], cwd=REPO, check=True)
+    subprocess.run([sys.executable, "-m", "box_cli", "export", folder, "--in-place"], cwd=REPO, check=True)
     passed = True
 
     found = json.loads(subprocess.run([PYTHON, __file__, "--jsonld", os.path.join(folder, "ro-crate-metadata.json")],

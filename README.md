@@ -1,17 +1,17 @@
-# souv
+# box-cli
 
 A command-line tool for Souvenance Boxes (`.mem`). Python 3.9+, standard library only.
 
-    souv info <box>                 what a Box holds, and whether its export is current
-    souv ls <box> [--type T] [--class C]   one line per item
-    souv show <box> <item>          an item's fields, properties and relations; by id, id prefix or title
-    souv path <box> <a> <b> [--classes]   the shortest chain of relations between two items
-    souv diff <a> <b>               what changed between two Boxes; exit 1 when they differ
-    souv validate <box>… [--strict] check Boxes; exit 1 on errors (with --strict, on warnings too)
-    souv export <box> --in-place    add ro-crate-metadata.json and ro-crate-preview.html to the Box
-    souv unpack <box.mem> <dir>     extract the Box folder into dir
-    souv pack <folder> [-o OUT.mem] [--no-export]   zip a Box folder, with a fresh export inside
-    souv viewer <dir>               write the standalone Box viewer (index.html) into dir
+    box-cli info <box>                 what a Box holds, and whether its export is current
+    box-cli ls <box> [--type T] [--class C]   one line per item
+    box-cli show <box> <item>          an item's fields, properties and relations; by id, id prefix or title
+    box-cli path <box> <a> <b> [--classes]   the shortest chain of relations between two items
+    box-cli diff <a> <b>               what changed between two Boxes; exit 1 when they differ
+    box-cli validate <box>… [--strict] check Boxes; exit 1 on errors (with --strict, on warnings too)
+    box-cli export <box> --in-place    add ro-crate-metadata.json and ro-crate-preview.html to the Box
+    box-cli unpack <box.mem> <dir>     extract the Box folder into dir
+    box-cli pack <folder> [-o OUT.mem] [--no-export]   zip a Box folder, with a fresh export inside
+    box-cli viewer <dir>               write the standalone Box viewer (index.html) into dir
 
 A Box is a `.mem` file or an unpacked Box folder. Add `--json` to `info`, `ls`, `show`, `validate`, `path` and `diff`
 for machine output; `json.md` describes it. Plain output fits 80 columns.
@@ -19,12 +19,12 @@ for machine output; `json.md` describes it. Plain output fits 80 columns.
 The export's `ro-crate-preview.html` reads without JavaScript. Beside it, `index.html` is a viewer that shows the Box
 as Records, Connect (graph and List) and Data, each with filter, group, show and sort. It works from `file://`, so a
 double-click on `index.html` in an unpacked Box is enough. A Box with an `index.html` of its own keeps it, and gets no
-viewer. `souv viewer` writes the same viewer as a page of its own that
+viewer. `box-cli viewer` writes the same viewer as a page of its own that
 opens any `.mem` dropped on it, or `?box=<url of a .mem>` on a website.
 
-To keep a Box in git: `souv unpack`, edit or review, `souv pack`; `souv diff old.mem new.mem` lists what changed.
+To keep a Box in git: `box-cli unpack`, edit or review, `box-cli pack`; `box-cli diff old.mem new.mem` lists what changed.
 
-Without installing: `python3 -m souv …` from this folder. Tests: `python3 -m unittest discover tests`.
+Without installing: `python3 -m box_cli …` from this folder. Tests: `python3 -m unittest discover tests`.
 
 Compare two exports after parsing: `python3 tools/compare_jsonld.py a.json b.json`. The expected exports in
 `../box-fixtures/expected/` are rewritten with `UPDATE_FIXTURES=1` before the test command.
@@ -32,6 +32,6 @@ Compare two exports after parsing: `python3 tools/compare_jsonld.py a.json b.jso
 Check the exports with a JSON-LD processor (pyld), the RO-Crate 1.3 validator and an HTML5 parser (html5lib): `python3 tools/check_exports.py
 [--severity recommended]`. The first run installs both in `tools/.venv` and needs the network.
 
-The plan is `souv-cli-plan.md`, the terms `vocabulary.md` and `context.jsonld`.
+The plan is `box-cli-plan.md`, the terms `vocabulary.md` and `context.jsonld`.
 
 MIT, see `LICENSE`.

@@ -1,6 +1,6 @@
 """A Box as HTML pages for people (plan 4.4): no network, and a Box is untrusted input.
 
-ro-crate-preview.html reads without JavaScript. index.html beside it is the viewer (souv/viewer, its files in
+ro-crate-preview.html reads without JavaScript. index.html beside it is the viewer (box_cli/viewer, its files in
 ro-crate-preview_files/), which shows the same Box as Records, Connect and Data (Bas, 2026-11-26). Every piece of text
 from the Box passes through esc(); the renderers below only ever add their own tags.
 """
@@ -411,6 +411,6 @@ def viewer_files(box):
     data = {"name": box.memory.get("name") or box.root_name, "names": names, "text": text}
     made = {VIEWER_PAGE: index_page(box),
             VIEWER + "box.js": ("window.SOUV_BOX = " + json.dumps(data, ensure_ascii=False, sort_keys=True) + ";\n").encode("utf-8")}
-    viewer = importlib.resources.files("souv") / "viewer"
+    viewer = importlib.resources.files("box_cli") / "viewer"
     made.update({VIEWER + name: (viewer / name).read_bytes() for name in VIEWER_FILES})
     return made

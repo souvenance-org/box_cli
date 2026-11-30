@@ -1,4 +1,4 @@
-# souv's `--json` output
+# box-cli's `--json` output
 
 `info`, `ls`, `show`, `validate`, `path` and `diff` take `--json` and then print one JSON document on stdout, for
 `jq` and scripts. It is UTF-8, indented, and never shortened; the plain output fits 80 columns and may cut a long
@@ -9,7 +9,7 @@ is `null` (or an empty list or object), not left out. Ids are the Box's own, in 
 
 The examples are the box-maker sample (`../box-maker/sample/Box maker sample.mem`), shortened where it says `…`.
 
-## `souv info <box> --json`
+## `box-cli info <box> --json`
 
 ```json
 {
@@ -35,7 +35,7 @@ The examples are the box-maker sample (`../box-maker/sample/Box maker sample.mem
 | `relations`, `words`, `properties` | How many relations, relation words and value properties |
 | `export` | `missing`, `current`, `stale`, or `unknown` when the export carries no digest |
 
-## `souv ls <box> [--type T] [--class C] --json`
+## `box-cli ls <box> [--type T] [--class C] --json`
 
 ```json
 [
@@ -47,7 +47,7 @@ The examples are the box-maker sample (`../box-maker/sample/Box maker sample.mem
 One object per item, by title: its `id`, `type` and `title`, and in `classes` the titles of what it "is a",
 directly.
 
-## `souv show <box> <item> --json`
+## `box-cli show <box> <item> --json`
 
 ```json
 {
@@ -75,7 +75,7 @@ directly.
 | `properties` | Property name → its `value` and the `unit` of its row (`null` without one) |
 | `relations` | Each relation at the item, out and in. `reads` is how it reads from this item (the word, or its inverse for one coming in); `other` and `title` name the item at the other end (`null` for a reaction); `note` and `properties` are the relation's own |
 
-## `souv validate <box>… --json`
+## `box-cli validate <box>… --json`
 
 ```json
 [
@@ -88,7 +88,7 @@ directly.
 One object per finding, for every Box named: the `box` as named on the command line, the `rule` of plan §4.3 (`E..` an
 error, `W..` a warning), `where` (the file, line or relation) and the `message`.
 
-## `souv path <box> <a> <b> [--classes] --json`
+## `box-cli path <box> <a> <b> [--classes] --json`
 
 ```json
 {
@@ -107,7 +107,7 @@ error, `W..` a warning), `where` (the file, line or relation) and the `message`.
 each step names the `relation` taken, how it `reads` in that direction, and the item it reaches (`id`, `title`). `steps` is empty when `a` and `b` are the same item. Without a path nothing is
 printed on stdout and the exit code is 1. "Is a" and "is a kind of" count only with `--classes`.
 
-## `souv diff <a> <b> --json`
+## `box-cli diff <a> <b> --json`
 
 ```json
 [

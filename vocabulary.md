@@ -115,7 +115,7 @@ Nothing below is new. It is listed so the whole mapping is in one place.
 | How a relation word reads from the other end (`inverse`) | a property of its own, `urn:souvenance:inverse:<row id>`, with `rdfs:label` and `owl:inverseOf` the word, as the app's OWL export names it |
 | A value property's kind (`text`, `integer`, `number`, `date`, `yes_no`) | `rdfs:range` `xsd:string`, `xsd:integer`, `xsd:decimal`, `xsd:date` (every value a day) or `xsd:dateTime`, `xsd:boolean` |
 | Who sent the Box (`madeBy`, `email`, `orcid`, `affiliation`, `ror` in `memory.json`) | `schema:author`, a `schema:Person` with `schema:name` and `schema:email`, named by its ORCID iD when there is one (else `#author`), with `schema:affiliation` a `schema:Organization` named by its ROR ID when there is one (else `#affiliation`); the sender's word, not checked |
-| Who made the crate | `#export`, a `schema:CreateAction` with `schema:result` `ro-crate-metadata.json` and `schema:instrument` `#exporter`, a `schema:SoftwareApplication` (souv or Souvenance, its `version` and `url`) |
+| Who made the crate | `#export`, a `schema:CreateAction` with `schema:result` `ro-crate-metadata.json` and `schema:instrument` `#exporter`, a `schema:SoftwareApplication` (box-cli or Souvenance, its `version` and `url`) |
 | How items came in (`sourceApp`) | `schema:CreateAction` with `schema:result` (the items) and `schema:instrument` (the app, a `schema:CreativeWork` with `schema:sameAs` its Wikidata item), mentioned by the root (`schema:mentions`) |
 
 Item types map to: `note` → `schema:NoteDigitalDocument`, `link` → `schema:WebPage`, `person` →

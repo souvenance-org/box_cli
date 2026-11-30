@@ -213,10 +213,10 @@ def provenance(box):
 
 
 def exported():
-    """Which software made this crate, as RO-Crate's provenance names software (C8, Bas 2026-11-27): souv here, Souvenance
+    """Which software made this crate, as RO-Crate's provenance names software (C8, Bas 2026-11-27): box-cli here, Souvenance
     in the app's port, so the one entity in which the two crates differ is #exporter."""
-    # RO-Crate requires a url. shortcut: souv has no public home of its own yet; its own repository's, when it has one.
-    yield {"@id": "#exporter", "@type": "SoftwareApplication", "name": "souv", "version": __version__,
+    # RO-Crate requires a url. shortcut: box-cli has no public home of its own yet; its own repository's, when it has one.
+    yield {"@id": "#exporter", "@type": "SoftwareApplication", "name": "box-cli", "version": __version__,
            "url": "https://sunshine-it.eu/souvenance/index.html"}
     yield {"@id": "#export", "@type": "CreateAction", "name": "Exported as an RO-Crate", "instrument": ref("#exporter"),
            "result": ref("ro-crate-metadata.json")}

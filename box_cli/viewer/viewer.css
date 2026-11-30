@@ -1,4 +1,4 @@
-/* souv viewer: the website's look (sunshine-it.eu/souvenance), for any Box. Everything sits under .sv, so the static
+/* box-cli viewer: the website's look (sunshine-it.eu/souvenance), for any Box. Everything sits under .sv, so the static
    page beneath (the fallback without JavaScript) keeps its own style until the viewer takes over. */
 .sv {
   --bg: #fbfaf7; --ink: #1d1d1b; --muted: #6f6d66; --rule: #e3e0d8; --panel: #f2f0ea; --raised: #fff;

@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "souv"
+name = "box-cli"
 version = "0.1.0"
 description = "Read, check and export a Souvenance Box (.mem) as an RO-Crate"
 readme = "README.md"
@@ -13,10 +13,10 @@ license-files = ["LICENSE"]
 dependencies = []
 
 [project.scripts]
-souv = "souv.cli:main"
+box-cli = "box_cli.cli:main"
 
 [tool.setuptools]
-packages = ["souv"]
+packages = ["box_cli"]
 
 [tool.setuptools.package-data]
-souv = ["viewer/*"]
+box_cli = ["viewer/*"]

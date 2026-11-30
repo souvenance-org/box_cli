@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const M = require('../souv/viewer/model.js');
+const M = require('../box_cli/viewer/model.js');
 
 const SIBLINGS = path.resolve(__dirname, '..', '..');
 const SAMPLE = path.join(SIBLINGS, 'box-maker/sample/Box maker sample.mem');
@@ -86,7 +86,7 @@ test('refuses what the app refuses to unpack', async () => {
 });
 
 test('a hidden file beside the Box folder does not hide the Box', async () => {
-  // zip -r from the folder above can take its .DS_Store along; souv reads such a package as its one folder too.
+  // zip -r from the folder above can take its .DS_Store along; box-cli reads such a package as its one folder too.
   const entries = await M.unzip(fs.readFileSync(SAMPLE));
   const names = ['.DS_Store', ...entries.keys()];
   const box = await M.open(M.memorySource('stray', names, (p) => (p === '.DS_Store' ? new Uint8Array(1) : entries.get(p)())));

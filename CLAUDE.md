@@ -2,18 +2,18 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-`souv` is a command-line tool for Souvenance Boxes (`.mem` zip files or unpacked Box folders): `info`, `ls`,
+`box-cli` is a command-line tool for Souvenance Boxes (`.mem` zip files or unpacked Box folders): `info`, `ls`,
 `validate`, and `export` to an RO-Crate (`ro-crate-metadata.json` + `ro-crate-preview.html`). Python 3.9+,
 **standard library only at runtime** — do not add dependencies.
 
 ## Commands
 
 ```
-python3 -m souv info|ls|show|validate|export|unpack|pack …   # run without installing
+python3 -m box_cli info|ls|show|validate|export|unpack|pack …   # run without installing
 python3 -m unittest discover tests                 # all tests (runs the Node tests too, when node is there)
 node --test tests/                                 # the viewer's Box model alone
-python3 -m unittest tests.test_souv.SouvTests.test_exit_codes   # one test
-UPDATE_FIXTURES=1 python3 -m unittest tests.test_souv.SouvTests.test_exports_are_as_expected
+python3 -m unittest tests.test_box_cli.BoxCliTests.test_exit_codes   # one test
+UPDATE_FIXTURES=1 python3 -m unittest tests.test_box_cli.BoxCliTests.test_exports_are_as_expected
                                                    # rewrite ../box-fixtures/expected/*.ro-crate-metadata.json
 python3 tools/compare_jsonld.py a.json b.json      # two exports, compared after parsing
 python3 tools/check_exports.py                     # pyld, RO-Crate 1.3 validator, html5lib over the fixtures' exports
@@ -27,7 +27,7 @@ The tests need two sibling repositories cloned next to this one: `../box-maker` 
 
 ## Sources of truth
 
-- `souv-cli-plan.md` is the plan. Its **Status** section lists what is built and where the code departs from
+- `box-cli-plan.md` is the plan. Its **Status** section lists what is built and where the code departs from
   the plan; where they differ, the code and `../box-fixtures/Format.md` win. Sections 1–2 (goal, decisions)
   are not to be reopened without asking Bas; items marked **to confirm** mean stop and ask.
 - Never invent a field of the Box format. Known fields come from box-maker's output and `Format.md`.
@@ -67,7 +67,7 @@ The package is flat (the multi-package layout in plan §5.2 was not adopted):
   `viewer.js` (Records, Connect, Data), `viewer.css` (the website's look, everything under `.sv`), `index.html` (the
   standalone page). `html.viewer_files()` puts them and `box.js` into an export. No ES modules and no `fetch` of files
   beside the page: neither works from `file://`. Build the page from text nodes only; never `innerHTML` with Box
-  text. After changing it, refresh the website copy: `python3 -m souv viewer ../Website/souvenance/viewer`.
+  text. After changing it, refresh the website copy: `python3 -m box_cli viewer ../Website/souvenance/viewer`.
 
 Hidden files (any path part starting with `.`) are not part of a Box and are excluded from items and digest.
 

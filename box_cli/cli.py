@@ -1,4 +1,4 @@
-"""souv: read, check, compare, export, unpack and pack a Souvenance Box. Exit 0 fine, 1 findings, 2 usage, 3 the Box cannot be read."""
+"""box-cli: read, check, compare, export, unpack and pack a Souvenance Box. Exit 0 fine, 1 findings, 2 usage, 3 the Box cannot be read."""
 import argparse
 import collections
 import importlib.resources
@@ -126,7 +126,7 @@ def path(args):
                 came[there] = (here, r, backwards)
                 todo.append(there)
     if goal not in came:
-        print(fit(f'souv: no path from {title(start)} to {title(goal)}'
+        print(fit(f'box-cli: no path from {title(start)} to {title(goal)}'
                   + ("" if args.classes else ', not counting "is a" (try --classes)')), file=sys.stderr)
         return 1
     chain, here = [], goal
@@ -181,7 +181,7 @@ def warn_heic(box):
     """HEIC, the iPhone's photo format, shows in Safari only: elsewhere the preview has an empty frame."""
     heic = [n for n in box.content if n.lower().endswith((".heic", ".heif"))]
     if heic:
-        print(f"souv: warning: {len(heic)} HEIC image{'s' * (len(heic) > 1)} in the preview show only in Safari: "
+        print(f"box-cli: warning: {len(heic)} HEIC image{'s' * (len(heic) > 1)} in the preview show only in Safari: "
               + ", ".join(heic), file=sys.stderr)
 
 
@@ -288,7 +288,7 @@ def pack(args):
 def viewer(args):
     """The standalone viewer: a page that opens any Box dropped on it, for a website or a folder of one's own."""
     os.makedirs(args.dir, exist_ok=True)
-    files = importlib.resources.files("souv") / "viewer"
+    files = importlib.resources.files("box_cli") / "viewer"
     for name in ("index.html",) + html.VIEWER_FILES:
         with open(os.path.join(args.dir, name), "wb") as f:
             f.write((files / name).read_bytes())
@@ -297,7 +297,7 @@ def viewer(args):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="souv", description="Read, check and export a Souvenance Box (.mem or folder).")
+    parser = argparse.ArgumentParser(prog="box-cli", description="Read, check and export a Souvenance Box (.mem or folder).")
     commands = parser.add_subparsers(dest="command", required=True)
     p = commands.add_parser("info", help="what a Box holds, and whether its export is current")
     p.add_argument("box"), p.add_argument("--json", action="store_true"), p.set_defaults(run=info)
@@ -336,11 +336,11 @@ def main(argv=None):
     try:
         return args.run(args)
     except LookupError as error:
-        print(f"souv: {error.args[0]}", file=sys.stderr)
+        print(f"box-cli: {error.args[0]}", file=sys.stderr)
         return 2
     except BoxError as error:
-        print(f"souv: {error}", file=sys.stderr)
+        print(f"box-cli: {error}", file=sys.stderr)
         return 3
     except (OSError, zipfile.BadZipFile) as error:
-        print(f"souv: {error}", file=sys.stderr)
+        print(f"box-cli: {error}", file=sys.stderr)
         return 3

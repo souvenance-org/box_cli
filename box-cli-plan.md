@@ -1,4 +1,4 @@
-# `souv`: a command-line tool for Souvenance Boxes
+# `box-cli`: a command-line tool for Souvenance Boxes
 
 Plan for Claude Code. Draft 1, 2026-11-25.
 
@@ -6,17 +6,19 @@ Read with `vocabulary.md` (the terms) and `context.jsonld` (the JSON-LD context)
 skill: `scripts/build_box.py` writes the format, `reference/spec.md` describes the spec it builds from, and
 `sample/Box maker sample.mem` is the first fixture.
 
-## Status, 2026-11-25
+## Status, 2026-11-30
 
-Built in `souv/` (run from the repository: `python3 -m souv …`, tests `python3 -m unittest discover tests`):
-the reader, `info`, `ls`, `show`, `path`, `diff`, `validate`, `export` to JSON-LD and HTML, `unpack` and `pack`:
-milestones M0–M5. Not built: `build` and `spec` (M6, dropped), the writer, the search box.
+Built in `box_cli/` (run from the repository: `python3 -m box_cli …`, tests `python3 -m unittest discover tests`):
+the reader, `info`, `ls`, `show`, `path`, `diff`, `validate`, `export` to JSON-LD, HTML, Cypher and SQLite,
+`unpack`, `pack` and the viewer: milestones M0–M5 and, from the list after version 1, the graph view and the
+SQLite export. Not built: `build` and `spec` (M6, dropped), the writer, the search box, import from JSON-LD,
+Obsidian export.
 
 Where the code departs from the text below, the code and `box-fixtures/Format.md` are right:
 
-- Five repositories are cloned next to each other: `Souvenance` (the app), `Website`, `souv`, `box-maker` and
+- Five repositories are cloned next to each other: `Souvenance` (the app), `Website`, `box_cli`, `box-maker` and
   `box-fixtures`. The tests read `../box-maker/sample` and `../box-fixtures/mem` and fail when those are missing.
-  This answers Q9. box-maker keeps `build_box.py`: `souv build` and `souv spec` (M6) are dropped.
+  This answers Q9. box-maker keeps `build_box.py`: `box-cli build` and `box-cli spec` (M6) are dropped.
 - Q1 is answered by `../box-fixtures/Format.md` and `../box-fixtures/mem/`.
 - Q2: the app unpacked unknown files as items. It now skips the two export files (`MemoryPackage.exportNames`).
 - 6.5: hidden files (a name or folder starting with `.`) are not part of the digest, as they are not part of a Box.
@@ -28,13 +30,13 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
 - 4.4: the timeline shows events by start date and items whose date the person chose (`dateChosen`).
 - Q6: `Format.md` §4 and §6 answer `with_person`, `is_source_for`, `circle`, `actions` and `types`. The guide is
   the RTF notes whose title starts with a number, in number order, `0` being "Start here" (Bas, 2026-11-25; 4.4).
-- Q4: Python. Q7: `souv`. Q5: `souv`'s own code is MIT; a Box's content, see the license below.
+- Q4: Python. Q7: `souv`, until D9 changed it to `box-cli` (below). Q5: `box-cli`'s own code is MIT; a Box's content, see the license below.
 - M1: `unpack` extracts the Box folder as it is in the zip (skipping `__MACOSX/` and `._` entries, with the
   limits of `Format.md` §10 rule 1); it does not merge like the app. `pack` gives each entry its file's
   modified time; it puts a fresh export in the zip and leaves the folder as it is (4.1: never write to the
   input), and refuses what `unpack` would refuse. M1 is done when unpack then pack keeps every byte of every file of every `.mem` fixture, and
-  `souv` reads each package as `../box-fixtures/expected/mem.json` records.
-- M3: each term's meaning sits beside it in the table in `souv/jsonld.py`, which gives both `context.jsonld` and
+  `box-cli` reads each package as `../box-fixtures/expected/mem.json` records.
+- M3: each term's meaning sits beside it in the table in `box_cli/jsonld.py`, which gives both `context.jsonld` and
   the vocabulary definitions block; a test checks the table against `vocabulary.md`. The expected exports go to
   `../box-fixtures/expected/`, next to `mem.json`, written by a regenerate command, never by hand. No CI: a local
   script runs a JSON-LD processor and an RO-Crate validator over the exports: `tools/check_exports.py`, with
@@ -57,21 +59,47 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
   `info` shows `license` and `formatVersion` (4.2 asked for the format version). Plain output fits 80 columns:
   `info` wraps a long line, the other commands cut it with `…`.
 - The viewer (Bas, 2026-11-25; reopens §1, which left a graph view out of version 1, and §4.4, which asked that
-  everything work without JavaScript). `souv/viewer/` shows any Box as **Records** (one by one), **Connect** (a graph,
+  everything work without JavaScript). `box_cli/viewer/` shows any Box as **Records** (one by one), **Connect** (a graph,
   and the List of sentences grouped by relation word) and **Data** (a class's members, its properties as columns),
   each with filter, group, show and sort, after the app's Home and Data (`Design/Home.md`, `Design/Properties.md` §4).
   One viewer, two ways in, both from `file://` and `http(s)://`:
-  - `souv export` and `pack` put it in every Box: `ro-crate-preview_files/` holds `model.js`, `viewer.js`,
+  - `box-cli export` and `pack` put it in every Box: `ro-crate-preview_files/` holds `model.js`, `viewer.js`,
     `viewer.css` and `box.js` (the Box's text files as data: a page from `file://` may load a script beside it but
     not fetch a file), and `index.html` at the Box's top is the viewer's page, known by its mark (`box.VIEWER_MARK`;
     Bas, 2026-11-26). `ro-crate-preview.html` is the page without JavaScript (UC1), with no script at all. A Box with an
     `index.html` of its own keeps it, as an item, and gets no viewer. The digest leaves the viewer out (6.5).
-  - `souv viewer DIR` writes the standalone page, `index.html`, that opens a dropped or chosen `.mem` in the
+  - `box-cli viewer DIR` writes the standalone page, `index.html`, that opens a dropped or chosen `.mem` in the
     browser (its own zip reader over `DecompressionStream`), or `?box=<url>` on a website. It is on the website at
     `Website/souvenance/viewer/`, where `?box=../research/apollo.mem` opens the research page's Box.
   A Box is untrusted: the viewer builds the page from text nodes, a link goes only to http, https or mailto, and the
   Content-Security-Policy allows only the page's own scripts. `tests/viewer.test.js` (Node, run by the Python tests)
   reads the fixtures as the app does; `tools/check_exports.py` opens each preview in headless Chrome from `file://`.
+  The standalone page takes a Box as a `.mem` only, dropped or chosen: no folder chooser.
+- Q3 (Bas, 2026-11-30): the layout stays. The unpacked Box folder is the RO-Crate. A `.mem` is for archiving and
+  file transfer, not for work: Souvenance unpacks it into a folder. No `export --crate`, no change to the `.mem`.
+- D6: the namespace's registration is asked in https://github.com/perma-id/w3id.org/pull/7326 (open on
+  2026-11-30). `tools/w3id_pages.py` writes the pages it redirects to, the vocabulary and the profile, into the
+  website; a test fails while the website's copy is stale.
+- D9 (Bas, 2026-11-30): the command is `box-cli`, was `souv`: the command, the package (`python3 -m box_cli`) and the
+  exporter's name in every crate (`#exporter`), so the expected exports changed. The repository is `box_cli`
+  (github.com/souvenance-org/box_cli), this plan `box-cli-plan.md`, the tests `tests/test_box_cli.py`.
+- The profile is versioned: `https://w3id.org/souvenance/profile/1.0`, with its version in every crate (`PROFILE` in
+  `jsonld.py`). A change to what an export MUST hold is a new profile version.
+- 6.3, since 2026-11-26: the crate names the software that made it, `#export` (a `CreateAction`) and `#exporter`
+  (box-cli and its version), the one entity in which the app's crate and the CLI's differ; the sender's affiliation is
+  an `Organization`, named by its ROR ID when given; a place is read in either shape of `Format.md` §4 (a GeoJSON
+  Feature or the shape before it) and exported the same; a relation with a built-in word reads as on the page, from
+  one table of built-in words for every export (`box.READS`).
+- `export --stdout cypher` gives the Box as Cypher for Neo4j (one statement a line, `MERGE` throughout; a time
+  without a zone is a `localdatetime`), `--stdout sqlite` a SQLite database with a view per class, `--stdout sql` its
+  script (Bas, 2026-11-27; reopens §1, which left SQLite out of version 1). The app's port must give the same bytes:
+  the expected files are `../box-fixtures/expected/<name>.cypher` and the SQL script beside it. The expected preview
+  page of each fixture is held there too, byte for byte.
+- Reading files as Apple writes them (2026-11-28): RTF honours `\ucN` and reads an emoji's two `\u` halves as one
+  character; an event's dates are read inside `VEVENT`, not from the time zone before it; a table's separator
+  (comma, semicolon or tab) is what its first ten lines have most of, as the app chooses.
+- A failed `export --in-place` leaves the Box as it was and no `.partial`, as `pack` does. The w3id pages and the
+  preview meet WCAG 2.2 AA for contrast and focus.
 
 ## 0. How to use this plan
 
@@ -103,12 +131,12 @@ SQLite export, Windows packaging, editing a Box from the terminal.
 | D3 | Every relation is exported twice: as a plain triple, and as a `Relation` node with id, date, note and properties. | Decided |
 | D4 | Souvenance regenerates both files itself on export. The CLI is the second implementation. | Decided |
 | D5 | The CLI exports any Box, including Boxes made in the app. | Decided |
-| D6 | The format's own terms live under one namespace, `https://w3id.org/souvenance/ns#`. | Decided, not registered yet |
-| D7 | Target RO-Crate 1.3 (newest release on 2026-11-25). | Assumed |
-| D8 | Python 3.9+, standard library only at runtime. Reasons: `build_box.py` already is, it runs in Claude's sandbox without network, and Mac and most Linux systems have it. | Assumed, see Q4 |
-| D9 | The command is `souv`. `box` is already the name of Box.com's CLI. | Assumed |
+| D6 | The format's own terms live under one namespace, `https://w3id.org/souvenance/ns#`. | Decided; registration asked in [perma-id/w3id.org#7326](https://github.com/perma-id/w3id.org/pull/7326), open on 2026-11-30 |
+| D7 | Target RO-Crate 1.3 (newest release on 2026-11-25). | Decided (Bas, 2026-11-30) |
+| D8 | Python 3.9+, standard library only at runtime. Reasons: `build_box.py` already is, it runs in Claude's sandbox without network, and Mac and most Linux systems have it. | Decided (Bas, 2026-11-30) |
+| D9 | The command is `box-cli` (was `souv`). `box` is already the name of Box.com's CLI. | Decided (Bas, 2026-11-30); see the Status |
 | D10 | Ids are `urn:uuid:` plus the Box's own id in lower case. Custom words and properties are JSON-LD keys by that IRI, written `uuid:` + id (a prefix in the context), not by label. | Decided (Q8) |
-| D11 | The Box's own files stay the source of truth. The export is derived and may be deleted and regenerated at any time. | Assumed |
+| D11 | The Box's own files stay the source of truth. The export is derived and may be deleted and regenerated at any time. Exporting a `.mem` for archiving, backup and file transfer is the user's responsibility. | Decided (Bas, 2026-11-30) |
 | D12 | The app's export and the CLI's export must be equal after JSON parsing, not byte for byte. | Decided (Bas, 2026-11-26): the app has its own exporter (`ROCrate` in BoxesCore), held to the expected exports by `ROCrateTests`; a mapping change is made here first |
 
 ## 3. Use cases
@@ -126,28 +154,28 @@ He opens `ro-crate-metadata.json` in an RDF tool, or uploads the unpacked folder
 relation, word and property of the Box is in the graph.
 
 **UC3. An author's pipeline builds, checks and exports.**
-Claude with box-maker, or a script: `souv build … && souv validate … && souv export …`.
+Claude with box-maker, or a script: `box-cli build … && box-cli validate … && box-cli export …`.
 *Accept:* exit codes alone decide success; no prompt ever waits for input.
 
 **UC4. An author inspects a Box in the terminal.**
-`souv info`, `souv ls`, `souv show`, `souv path`, piped to `jq` with `--json`.
+`box-cli info`, `box-cli ls`, `box-cli show`, `box-cli path`, piped to `jq` with `--json`.
 *Accept:* `--json` output is stable and documented; human output fits 80 columns.
 
 **UC5. A maintainer keeps a Box in git.**
-`souv unpack` to a folder, edit or review, `souv pack` back. `souv diff` shows what changed between two
+`box-cli unpack` to a folder, edit or review, `box-cli pack` back. `box-cli diff` shows what changed between two
 versions in terms of items and relations, not bytes.
-*Accept:* unpack then pack gives a Box that `souv diff` reports as identical to the original.
+*Accept:* unpack then pack gives a Box that `box-cli diff` reports as identical to the original.
 
 **UC6. Bas checks the app's exporter against the CLI's.**
 He exports a Box from the app and runs the comparison tool against the CLI's output for the same Box.
 *Accept:* the tool lists differences by entity id and property, or reports "equal".
 
 **UC7. A site or CI job checks Boxes before publishing.**
-`souv validate --strict *.mem`.
+`box-cli validate --strict *.mem`.
 *Accept:* one line per finding with a rule id; exit 1 when any Box fails.
 
 **UC8. Someone receives a Box with no export inside, or a stale one.**
-`souv info` says so; `souv export --in-place` adds or refreshes it.
+`box-cli info` says so; `box-cli export --in-place` adds or refreshes it.
 *Accept:* running export twice gives the same files.
 
 ## 4. Design
@@ -162,23 +190,23 @@ He exports a Box from the app and runs the comparison tool against the CLI's out
   an ambiguous item. `3` the Box cannot be read.
 - **Naming an item.** By id (full, or a unique prefix, any case) or by exact title (any case). If several
   match, exit `2` and list them with ids.
-- **No network**, except `souv build` fetching images, as `build_box.py` does today.
+- **No network**, except `box-cli build` fetching images, as `build_box.py` does today.
 
 ### 4.2 Commands
 
 | Command | Does |
 |---|---|
-| `souv info <box>` | Name, id, maker, export date, format version; counts per item type, relations, words, properties; whether the export is present and current. |
-| `souv ls <box> [--type T] [--class C]` | One line per item: short id, type, classes, title. |
-| `souv show <box> <item>` | The item's fields, property values with units, and its relations out and in, read with the word's label or inverse label. |
-| `souv path <box> <a> <b>` | The shortest chain of relations between two items, ignoring direction, printed in reading order. |
-| `souv validate <box>… [--strict]` | Checks the rules in 4.3. `--strict` turns warnings into failures. |
-| `souv export <box> (--in-place \| -o OUT \| --stdout jsonld\|html)` | Writes `ro-crate-metadata.json` and `ro-crate-preview.html`. One of the three targets is required. |
-| `souv unpack <box.mem> <dir>` | Extracts the Box folder. |
-| `souv pack <dir> [-o OUT.mem] [--no-export]` | Zips a Box folder as box-maker does: under `<name>/`, images stored, the rest deflated. Refreshes the export first unless `--no-export`. |
-| `souv diff <a> <b>` | Items, relations, words and properties added, removed or changed, matched by id. Ignores the export files and `exportedAt`. |
-| `souv build <spec.json>… -o <dir>` | The existing `build_box.py`, moved in unchanged in behaviour. |
-| `souv spec <box>` | Later: writes a box-maker spec from a Box, so it can be edited and rebuilt. |
+| `box-cli info <box>` | Name, id, maker, export date, format version; counts per item type, relations, words, properties; whether the export is present and current. |
+| `box-cli ls <box> [--type T] [--class C]` | One line per item: short id, type, classes, title. |
+| `box-cli show <box> <item>` | The item's fields, property values with units, and its relations out and in, read with the word's label or inverse label. |
+| `box-cli path <box> <a> <b>` | The shortest chain of relations between two items, ignoring direction, printed in reading order. |
+| `box-cli validate <box>… [--strict]` | Checks the rules in 4.3. `--strict` turns warnings into failures. |
+| `box-cli export <box> (--in-place \| -o OUT \| --stdout jsonld\|html)` | Writes `ro-crate-metadata.json` and `ro-crate-preview.html`. One of the three targets is required. |
+| `box-cli unpack <box.mem> <dir>` | Extracts the Box folder. |
+| `box-cli pack <dir> [-o OUT.mem] [--no-export]` | Zips a Box folder as box-maker does: under `<name>/`, images stored, the rest deflated. Refreshes the export first unless `--no-export`. |
+| `box-cli diff <a> <b>` | Items, relations, words and properties added, removed or changed, matched by id. Ignores the export files and `exportedAt`. |
+| `box-cli build <spec.json>… -o <dir>` | The existing `build_box.py`, moved in unchanged in behaviour. |
+| `box-cli spec <box>` | Later: writes a box-maker spec from a Box, so it can be edited and rebuilt. |
 
 `export --in-place` on a `.mem` writes a new zip beside it and renames it over the original only when
 complete. Existing entries are copied as they are, in their order, with their compression. Old export files
@@ -267,8 +295,8 @@ mem            reader (zip or folder → model) · writer (model → folder or z
 ### 5.2 Package layout
 
 ```
-souv/
-  __main__.py        python -m souv
+box_cli/
+  __main__.py        python -m box_cli
   cli.py
   model.py
   mem/reader.py  mem/writer.py  mem/digest.py
@@ -295,7 +323,7 @@ vocabulary/          vocabulary.md, context.jsonld
 - **Context collisions.** A test fails if any key of `context.jsonld` is also a key of the RO-Crate 1.3
   context, because the later context would silently override the standard meaning. A copy of the RO-Crate
   context is kept in `tests/` for this.
-- **Distribution.** `python -m souv`, a `souv` console script, and a single-file `souv.pyz` (zipapp) that
+- **Distribution.** `python -m box_cli`, a `box-cli` console script, and a single-file `box-cli.pyz` (zipapp) that
   box-maker can carry. Homebrew and pipx later.
 
 ### 5.4 Keeping the app and the CLI the same
@@ -378,7 +406,7 @@ General form:
 | Property | From |
 |---|---|
 | `@id` | `./` |
-| `@type` | `Dataset`, with `conformsTo` the Souvenance profile, `https://w3id.org/souvenance/profile`, described in the crate as a `Profile` (Bas, 2026-11-26; was the own class `Box`) |
+| `@type` | `Dataset`, with `conformsTo` the Souvenance profile, `https://w3id.org/souvenance/profile/1.0`, described in the crate as a `Profile` (Bas, 2026-11-26; was the own class `Box`) |
 | `identifier` | `#identifier`, a `PropertyValue`: `propertyID` RFC 9562, `value` `urn:uuid:` + `memory.json` id |
 | `name` | `memory.json` name |
 | `description` | "A Souvenance Box with N items and M relations." |
@@ -524,7 +552,8 @@ the word. (The event is shortened here.)
 
 A trial run of this mapping on the sample Box gave 56 entities (58 since provenance: one app, one action): 16 items, 17 relations, 8 words and
 properties, 12 files, 1 coordinate, the root and the descriptor. Every reference resolved inside the graph or
-to a standard or vocabulary term.
+to a standard or vocabulary term. On 2026-11-30 the sample's export holds 91 entities: the vocabulary's
+definitions, the license, the profile, the author and the provenance came since.
 
 ### 6.4 What the export does not carry
 
@@ -544,7 +573,7 @@ So a tool can tell that an export is out of date:
 3. Sort the lines by path, as bytes.
 4. `contentDigest` is `sha256:` plus the SHA-256 of the joined lines in hex.
 
-The app may leave `contentDigest` out. Then the freshness of the export is unknown, and `souv info` says so.
+The app may leave `contentDigest` out. Then the freshness of the export is unknown, and `box-cli info` says so.
 
 ## 7. Milestones
 
@@ -558,8 +587,8 @@ The app may leave `contentDigest` out. Then the freshness of the export is unkno
 | M5 | `path`, `diff`. | UC4 and UC5 pass. |
 | M6 | `build` (box-maker's script moved in), `spec`. | box-maker's sample spec builds the same Box as today; `spec` then `build` gives a Box `diff` calls identical. |
 
-After version 1, in this order: import from JSON-LD, a graph view in the preview, Obsidian export, SQLite
-export.
+After version 1, in this order: import from JSON-LD, Obsidian export. The graph view (the viewer) and the
+SQLite export, once on this list, are built: see the Status.
 
 ## 8. Questions for Bas, most important first
 
@@ -568,16 +597,16 @@ export.
    item). M0 waits on this.
 2. **Unknown files.** Does Souvenance keep, drop or choke on files it does not know when it opens a `.mem`?
    D1 depends on "ignores them".
-3. **Zip layout.** RO-Crate 1.3 expects `ro-crate-metadata.json` at the root of a zip. A `.mem` has one
+3. **Zip layout.** *Answered: accepted, the unpacked folder is the RO-Crate; see the Status.* RO-Crate 1.3 expects `ro-crate-metadata.json` at the root of a zip. A `.mem` has one
    folder inside, so the unpacked folder is an RO-Crate and the `.mem` itself is not. Options: accept that;
-   or add `souv export --crate OUT.zip` for repositories; or change the `.mem` layout in the app.
-4. **Language.** Python is assumed (D8). If the app's format code is Swift and free of UI, one shared Swift
+   or add `box-cli export --crate OUT.zip` for repositories; or change the `.mem` layout in the app.
+4. **Language.** *Answered: Python.* Python is assumed (D8). If the app's format code is Swift and free of UI, one shared Swift
    package would remove the second implementation, at the cost of a heavier install on Linux.
 5. **License.** RO-Crate expects a license on the root, and a repository will ask for one. A Box has none.
    An optional `license` in `memory.json` would solve it.
 6. **Meanings.** *Answered: see the Status.* `with_person`; the direction of `is_source_for`; `circle`; `actions`; when `types` holds
    more than one type; how the app marks the "Start here" note and the lessons.
-7. **Name.** `souv` (D9), or something else.
+7. **Name.** *Answered: `box-cli`.* `souv` (D9), or something else.
 8. **Readable keys.** *Answered: the `uuid:` prefix.* D10 writes a custom property as `"urn:uuid:…": 139820`. It is always valid and needs no
    rules. The alternative is `"Diameter": 139820` with the label mapped in a per-Box context, which reads
    better but needs shared rules for labels that clash, repeat or contain odd characters.
