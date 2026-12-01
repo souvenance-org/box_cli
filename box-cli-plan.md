@@ -77,8 +77,7 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
   The standalone page takes a Box as a `.mem` only, dropped or chosen: no folder chooser.
 - Q3 (Bas, 2026-11-30): the layout stays. The unpacked Box folder is the RO-Crate. A `.mem` is for archiving and
   file transfer, not for work: Souvenance unpacks it into a folder. No `export --crate`, no change to the `.mem`.
-- D6: the namespace's registration is asked in https://github.com/perma-id/w3id.org/pull/7326 (open on
-  2026-11-30). `tools/w3id_pages.py` writes the pages it redirects to, the vocabulary and the profile, into the
+- D6: the namespace is registered: https://github.com/perma-id/w3id.org/pull/7326, merged, live on 2026-12-01. `tools/w3id_pages.py` writes the pages it redirects to, the vocabulary and the profile, into the
   website; a test fails while the website's copy is stale.
 - D9 (Bas, 2026-11-30): the command is `box-cli`, was `souv`: the command, the package (`python3 -m box_cli`) and the
   exporter's name in every crate (`#exporter`), so the expected exports changed. The repository is `box_cli`
@@ -131,7 +130,7 @@ SQLite export, Windows packaging, editing a Box from the terminal.
 | D3 | Every relation is exported twice: as a plain triple, and as a `Relation` node with id, date, note and properties. | Decided |
 | D4 | Souvenance regenerates both files itself on export. The CLI is the second implementation. | Decided |
 | D5 | The CLI exports any Box, including Boxes made in the app. | Decided |
-| D6 | The format's own terms live under one namespace, `https://w3id.org/souvenance/ns#`. | Decided; registration asked in [perma-id/w3id.org#7326](https://github.com/perma-id/w3id.org/pull/7326), open on 2026-11-30 |
+| D6 | The format's own terms live under one namespace, `https://w3id.org/souvenance/ns#`. | Decided; registered in [perma-id/w3id.org#7326](https://github.com/perma-id/w3id.org/pull/7326), live on 2026-12-01 |
 | D7 | Target RO-Crate 1.3 (newest release on 2026-11-25). | Decided (Bas, 2026-11-30) |
 | D8 | Python 3.9+, standard library only at runtime. Reasons: `build_box.py` already is, it runs in Claude's sandbox without network, and Mac and most Linux systems have it. | Decided (Bas, 2026-11-30) |
 | D9 | The command is `box-cli` (was `souv`). `box` is already the name of Box.com's CLI. | Decided (Bas, 2026-11-30); see the Status |

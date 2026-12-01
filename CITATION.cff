@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use box-cli, please cite it as below."
+type: software
+title: box-cli
+abstract: "Read, check and export a Souvenance Box (.mem) as an RO-Crate."
+authors:
+  - given-names: Bas
+    family-names: Meijer
+    affiliation: Sunshine IT
+    orcid: "https://orcid.org/0009-0000-7483-5228"
+version: 0.1.0
+date-released: "2026-11-30"
+license: MIT
+repository-code: "https://github.com/souvenance-org/box_cli"
+url: "https://sunshine-it.eu/souvenance/"
+keywords:
+  - RO-Crate
+  - linked data
+  - JSON-LD
+  - digital archive
+  - personal information management
+  - Souvenance
+identifiers:
+  - type: url
+    value: "https://w3id.org/souvenance/ns"
+    description: The Souvenance vocabulary
+  - type: url
+    value: "https://w3id.org/souvenance/profile/1.0"
+    description: The RO-Crate profile of a Souvenance Box, version 1.0

@@ -73,3 +73,23 @@ Hidden files (any path part starting with `.`) are not part of a Box and are exc
 
 Zip entry names are UTF-8 even when the zip's flag doesn't say so (the app's packages don't), and Python would
 read them as cp437. Get an entry's name through `box.entry_name(info)`, never `info.filename` directly.
+
+## Publishing to PyPI
+
+The package is `box-cli` on pypi.org; credentials are in `~/.pypirc` (an API token). Publishing is outward-facing
+and a version can never be uploaded twice: ask Bas before uploading.
+
+1. Raise the version in all three places: `pyproject.toml`, `box_cli/__init__.py` (`__version__`) and
+   `CITATION.cff` (`version` and `date-released`). A test checks the first two agree.
+2. Every export names the version, so regenerate the expected exports (`UPDATE_FIXTURES=1 …`, above) and commit
+   them in box-fixtures. Run all tests.
+3. Build from a clean tree, then check and upload (build and twine are not dependencies; use a throwaway venv):
+   ```
+   rm -rf dist build *.egg-info
+   python3 -m venv /tmp/pub && /tmp/pub/bin/pip install build twine
+   /tmp/pub/bin/python -m build                  # dist/box_cli-X.Y.Z.tar.gz and .whl
+   /tmp/pub/bin/twine check dist/*
+   /tmp/pub/bin/twine upload --repository testpypi dist/*   # optional dry run on test.pypi.org
+   /tmp/pub/bin/twine upload dist/*
+   ```
+4. Check the wheel carries `box_cli/viewer/*` (`unzip -l dist/*.whl`), then tag: `git tag vX.Y.Z && git push --tags`.

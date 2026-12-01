@@ -20,3 +20,6 @@ packages = ["box_cli"]
 
 [tool.setuptools.package-data]
 box_cli = ["viewer/*"]
+
+[project.urls]
+Homepage = "https://github.com/souvenance-org/box_cli"
