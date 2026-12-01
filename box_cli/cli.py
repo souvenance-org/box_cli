@@ -259,10 +259,21 @@ def pack(args):
     if not os.path.isdir(args.box):
         raise BoxError(f"{args.box}: not a Box folder")
     box = Box(args.box)
-    out = args.out or os.path.normpath(args.box) + ".mem"
     made = {} if args.no_export else exported(box)
     if made:
         warn_heic(box)
+    return write_zip(box, args.out or os.path.normpath(args.box) + ".mem", box.root_name + "/", made)
+
+
+def crate(args):
+    """A Box as an archive expects an RO-Crate: a zip with ro-crate-metadata.json at its root, not one folder down."""
+    box = Box(args.box)
+    warn_heic(box)
+    out = args.out or (os.path.splitext(args.box)[0] if os.path.isfile(args.box) else os.path.normpath(args.box)) + ".zip"
+    return write_zip(box, out, "", exported(box))
+
+
+def write_zip(box, out, prefix, made):
     partial = out + ".partial"
     try:
         with zipfile.ZipFile(partial, "w") as z:
@@ -271,9 +282,9 @@ def pack(args):
                     when = max(time.localtime(box.modified(name))[:6], (1980, 1, 1, 0, 0, 0))
                     # As build_box.py: an image does not deflate, stored it unpacks without inflating.
                     method = zipfile.ZIP_STORED if name.lower().endswith(IMAGES) else zipfile.ZIP_DEFLATED
-                    z.writestr(entry_for(f"{box.root_name}/{name}", when), box.read(name), method)
+                    z.writestr(entry_for(prefix + name, when), box.read(name), method)
             for name, data in made.items():
-                z.writestr(entry_for(f"{box.root_name}/{name}", (1980, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
+                z.writestr(entry_for(prefix + name, (1980, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
         with zipfile.ZipFile(partial) as z:
             limits(partial, z.infolist())     # what is sent can be opened (Format.md §10)
     except BaseException:
@@ -332,6 +343,9 @@ def main(argv=None):
     p.add_argument("box"), p.add_argument("-o", "--out", metavar="OUT.mem")
     p.add_argument("--no-export", action="store_true", help="leave the export as it is in the folder")
     p.set_defaults(run=pack)
+    p = commands.add_parser("ro-crate", help="zip a Box as an RO-Crate for an archive (Zenodo): the crate at the "
+                                             "zip's root, with a fresh export")
+    p.add_argument("box"), p.add_argument("-o", "--out", metavar="OUT.zip"), p.set_defaults(run=crate)
     args = parser.parse_args(argv)
     try:
         return args.run(args)

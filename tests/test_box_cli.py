@@ -538,6 +538,17 @@ class BoxCliTests(unittest.TestCase):
         self.assertEqual(Box(folder + ".mem").export_state(), "current")
         self.assertEqual(Box(folder).export_state(), "missing")
 
+    def test_ro_crate_puts_the_crate_at_the_zips_root_with_utf8_names(self):
+        folder = self.box({"Hadley–Apennine.md": "", "Hadley–Apennine.md.meta.json": {"id": "A1", "type": "note", "title": "a"}})
+        self.assertEqual(main(["pack", folder]), 0)
+        self.assertEqual(self.run_quiet("ro-crate", folder + ".mem")[0], 0)
+        with zipfile.ZipFile(folder + ".zip") as z:
+            names = z.namelist()
+            self.assertIn("ro-crate-metadata.json", names)
+            self.assertIn("Hadley–Apennine.md", names)
+            # Without the UTF-8 flag a reader that follows the zip standard (Python, Windows) garbles the name.
+            self.assertTrue(all(i.flag_bits & 0x800 for i in z.infolist() if not i.filename.isascii()))
+
     def test_what_the_app_would_refuse_is_neither_read_nor_packed(self):
         bomb = os.path.join(self.tmp, "bomb.mem")
         with zipfile.ZipFile(bomb, "w", zipfile.ZIP_DEFLATED) as z:

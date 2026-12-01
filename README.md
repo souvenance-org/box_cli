@@ -11,6 +11,7 @@ A command-line tool for Souvenance Boxes (`.mem`). Python 3.9+, standard library
     box-cli export <box> --in-place    add ro-crate-metadata.json and ro-crate-preview.html to the Box
     box-cli unpack <box.mem> <dir>     extract the Box folder into dir
     box-cli pack <folder> [-o OUT.mem] [--no-export]   zip a Box folder, with a fresh export inside
+    box-cli ro-crate <box> [-o OUT.zip]   zip a Box as an RO-Crate for an archive: the crate at the zip's root
     box-cli viewer <dir>               write the standalone Box viewer (index.html) into dir
 
 A Box is a `.mem` file or an unpacked Box folder. Add `--json` to `info`, `ls`, `show`, `validate`, `path` and `diff`
@@ -23,6 +24,10 @@ viewer. `box-cli viewer` writes the same viewer as a page of its own that
 opens any `.mem` dropped on it, or `?box=<url of a .mem>` on a website.
 
 To keep a Box in git: `box-cli unpack`, edit or review, `box-cli pack`; `box-cli diff old.mem new.mem` lists what changed.
+
+To deposit a Box in Zenodo or another repository: `box-cli ro-crate box.mem` writes `box.zip`, which those tools
+recognise as an RO-Crate. Zip a Box by hand with Python, not the Mac's `zip` or Finder: they leave out the flag that
+marks file names as UTF-8, and a name with an accent or a dash arrives garbled on Windows.
 
 Without installing: `python3 -m box_cli …` from this folder. Tests: `python3 -m unittest discover tests`.
 
