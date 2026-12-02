@@ -292,7 +292,15 @@ def graph(box):
     add(root, "schemaVersion", box.format_version())
     add(root, "contentDigest", box.digest())
 
-    words, inverses = [], []
+    words, inverses, sets = [], [], {}
+
+    def copied(e, source):
+        # A copy of a vocabulary's (Format.md §4, §9): the term says whose set it is from, the set is described once.
+        url = source.get("vocabulary")
+        if isinstance(url, str) and url:
+            add(e, "inDefinedTermSet", ref(url))
+            sets[url] = {"@id": url, "@type": "DefinedTermSet", "name": url}
+
     for row in box.rows.values():
         prop = "value" in row
         e = {"@id": urn(row["id"]), "@type": PROPERTY + ["owl:DatatypeProperty" if prop else "owl:ObjectProperty"]}
@@ -301,6 +309,7 @@ def graph(box):
         add(e, "emoji", row.get("emoji"))
         # Its name where it came from (Format.md §9): the row stays itself, and says it is that one too.
         add(e, "owl:equivalentProperty", ref(row["iri"]) if isinstance(row.get("iri"), str) and row["iri"] else None)
+        copied(e, row)
         if row.get("inverse") and not prop:
             # The other end's reading is a property of its own, named as the app's OWL export names it.
             inverses.append({"@id": "urn:souvenance:inverse:" + row["id"].lower(), "@type": PROPERTY + ["owl:ObjectProperty"],
@@ -336,6 +345,7 @@ def graph(box):
         add(e, "url", link_url(box, item))
         # Its name where it came from (Format.md §4): the item stays itself, and is that one too.
         add(e, "sameAs", ref(meta["iri"]) if isinstance(meta.get("iri"), str) and meta["iri"] else None)
+        copied(e, meta)
         picture = (meta.get("picture") or {}).get("item")
         add(e, "image", ref(urn(picture)) if picture and uid(picture) in box.items else None)
         for key in ("width", "height"):
@@ -399,7 +409,7 @@ def graph(box):
     # RO-Crate asks that the profile the root conforms to is described in the crate.
     profile = {"@id": PROFILE, "@type": ["CreativeWork", "Profile"], "name": "Souvenance Box", "version": PROFILE_VERSION}
     extras = [e for e in (identifier, licensed, contact, organisation) if e]
-    entities = [descriptor, root, profile] + extras + ([author] if author else []) + by_id(definitions()) + by_id(words + inverses) + by_id(items.values()) + by_id(geos) + by_id(values) + by_id(relations) + by_id(files) + made
+    entities = [descriptor, root, profile] + extras + ([author] if author else []) + by_id(definitions()) + by_id(sets.values()) + by_id(words + inverses) + by_id(items.values()) + by_id(geos) + by_id(values) + by_id(relations) + by_id(files) + made
     return described(entities, root)
 
 
