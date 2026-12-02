@@ -426,7 +426,7 @@ class BoxCliTests(unittest.TestCase):
             ("E02", {"a.md": "", "a.md.meta.json": {"id": "A1", "type": "note"}}),
             ("E03", {**two, "relations.jsonl": relation() + "\n" + relation(type="cites")}),
             ("W06", {**two, "relations.jsonl": relation(type="teleports")}),
-            ("W06", {**two, "a.md.meta.json": note("A1", schemaVersion=6)}),
+            ("W06", {**two, "a.md.meta.json": note("A1", schemaVersion=7)}),
             ("W03", {**two, "a.md.meta.json": note("A1", properties={"p": [1, "two"]}),
                      "relation-labels.json": [{"id": "P1", "label": "p", "value": "integer", "many": True}]}),
         ]

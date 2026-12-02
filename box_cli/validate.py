@@ -7,7 +7,7 @@ ITEM_TYPES = {"note", "link", "image", "voice_memo", "person", "event", "place",
               "sheet", "record", "file", "class"}
 RELATION_TYPES = {"contains_person", "at_place", "at_event", "is_source_for", "related", "reacted_with",
                   "with_person", "parent_of", "instance_of", "subclass_of", "cites"}
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 
 def fits(value, kind):
