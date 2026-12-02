@@ -1,13 +1,13 @@
 """The rules of plan 4.3. Errors are E.., warnings W..; a finding is (rule, where, message)."""
 import datetime
 
-from .box import types, uid
+from .box import plain, several, types, uid
 
 ITEM_TYPES = {"note", "link", "image", "voice_memo", "person", "event", "place", "data", "pdf", "sketch",
               "sheet", "record", "file"}
 RELATION_TYPES = {"contains_person", "at_place", "at_event", "is_source_for", "related", "reacted_with",
                   "with_person", "parent_of", "instance_of", "subclass_of", "cites"}
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 def fits(value, kind):
@@ -35,10 +35,15 @@ def findings(box):
     def values(where, properties, domains):
         for name, value in (properties or {}).items():
             row = box.by_label.get(name)
+            value = plain(value)
             if row is None:
                 out.append(("W04", where, f'property "{name}" has no row'))
-            elif not fits(value, row.get("value")):
+            elif value is None:
+                continue
+            elif not all(fits(v, row.get("value")) for v in several(value)):
                 out.append(("W03", where, f'"{name}" is {value!r}, not a {row.get("value")}'))
+            elif isinstance(value, list) and row.get("many") is not True:
+                out.append(("W09", where, f'"{name}" has several values; its row does not say many'))
         for row in box.by_label.values():
             if row.get("required") and not row.get("hidden") and uid(row.get("domain") or "") in domains \
                     and row["label"] not in (properties or {}):

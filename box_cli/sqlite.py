@@ -6,14 +6,14 @@ import os
 import sqlite3
 import tempfile
 
-from .box import place as place_of, reads, types, uid
+from .box import place as place_of, plain, reads, several, types, uid
 from .jsonld import ics_dates, urn
 
 TABLES = """CREATE TABLE box (id TEXT PRIMARY KEY, name TEXT, license TEXT);
-CREATE TABLE items (id TEXT PRIMARY KEY, title TEXT NOT NULL, type TEXT NOT NULL, created TEXT, modified TEXT, note TEXT, url TEXT, latitude REAL, longitude REAL, start TEXT, "end" TEXT);
+CREATE TABLE items (id TEXT PRIMARY KEY, title TEXT NOT NULL, type TEXT NOT NULL, created TEXT, modified TEXT, note TEXT, url TEXT, latitude REAL, longitude REAL, start TEXT, "end" TEXT, iri TEXT);
 CREATE TABLE tags (item TEXT NOT NULL REFERENCES items(id), tag TEXT NOT NULL);
 CREATE TABLE classes (item TEXT NOT NULL REFERENCES items(id), class TEXT NOT NULL REFERENCES items(id));
-CREATE TABLE words (id TEXT PRIMARY KEY, label TEXT, kind TEXT NOT NULL, value TEXT, inverse TEXT, emoji TEXT, domain TEXT REFERENCES items(id), range TEXT REFERENCES items(id), unit TEXT, required INTEGER, preset TEXT);
+CREATE TABLE words (id TEXT PRIMARY KEY, label TEXT, kind TEXT NOT NULL, value TEXT, inverse TEXT, emoji TEXT, domain TEXT REFERENCES items(id), range TEXT REFERENCES items(id), unit TEXT, required INTEGER, preset TEXT, many INTEGER, iri TEXT);
 CREATE TABLE relations (id TEXT PRIMARY KEY, "from" TEXT NOT NULL REFERENCES items(id), "to" TEXT NOT NULL REFERENCES items(id), word TEXT NOT NULL, word_id TEXT REFERENCES words(id), types TEXT, note TEXT, created TEXT);
 CREATE TABLE item_values (item TEXT NOT NULL REFERENCES items(id), property TEXT NOT NULL, as_text TEXT, as_number NUMERIC, as_date TEXT, as_bool INTEGER);
 CREATE TABLE relation_values (relation TEXT NOT NULL REFERENCES relations(id), property TEXT NOT NULL, as_text TEXT, as_number NUMERIC, as_date TEXT, as_bool INTEGER);"""
@@ -54,12 +54,14 @@ def typed(box, name, value):
 
 
 def values(box, table, owner, properties):
+    """A row a value: several values of one property are several rows, in their order."""
     for name in sorted(properties or {}):
-        value = properties[name]
-        if isinstance(value, (dict, list)) or value is None:
+        value = plain(properties[name])
+        if value is None:
             continue
-        cells = [owner, name, *typed(box, name, value)]
-        yield f"INSERT INTO {table} VALUES ({', '.join(literal(c) for c in cells)});"
+        for one in several(value):
+            cells = [owner, name, *typed(box, name, one)]
+            yield f"INSERT INTO {table} VALUES ({', '.join(literal(c) for c in cells)});"
 
 
 def statements(box):
@@ -76,7 +78,7 @@ def statements(box):
             start, end = ics_dates(box.read(item["path"]).decode("utf-8", "replace"))
         cells = [urn(i), meta["title"], meta["type"], text(meta.get("created")), text(meta.get("modified")), text(meta.get("note")),
                  text(meta.get("originalURL")), p.get("lat") if "lng" in p else None, p.get("lng") if "lat" in p else None,
-                 start or None, end or None]
+                 start or None, end or None, text(meta.get("iri"))]
         yield f"INSERT INTO items VALUES ({', '.join(literal(c) for c in cells)});"
         for tag in sorted({t for t in meta.get("tags") or [] if isinstance(t, str) and t}):
             yield f"INSERT INTO tags VALUES ({literal(urn(i))}, {literal(tag)});"
@@ -88,8 +90,9 @@ def statements(box):
         ends = [urn(row[k]) if row.get(k) and uid(row[k]) in box.items else None for k in ("domain", "range")]
         required = row.get("required") if isinstance(row.get("required"), bool) else None
         preset = row.get("preset") if row.get("preset") not in ("", None) and not isinstance(row.get("preset"), (dict, list)) else None
+        many = row.get("many") if isinstance(row.get("many"), bool) else None
         cells = [urn(i), row.get("label"), "property" if "value" in row else "word", row.get("value"), text(row.get("inverse")),
-                 text(row.get("emoji")), *ends, text(row.get("unit")), required, preset]
+                 text(row.get("emoji")), *ends, text(row.get("unit")), required, preset, many, text(row.get("iri"))]
         yield f"INSERT INTO words VALUES ({', '.join(literal(c) for c in cells)});"
     for r in sorted(box.relations, key=lambda r: uid(r["id"])):
         source, target = uid(r["from"]), uid(r["to"]) if r.get("to") else None

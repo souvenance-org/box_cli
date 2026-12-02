@@ -11,7 +11,7 @@ import json
 import re
 from html import escape as esc
 
-from .box import STUBS, VIEWER_MARK, VIEWER_PAGE, place as place_of, reads, types, uid
+from .box import STUBS, VIEWER_MARK, VIEWER_PAGE, place as place_of, plain as value_of, reads, types, uid
 from .jsonld import file_id, ics_dates, link_url
 
 VIEWER = "ro-crate-preview_files/"
@@ -233,6 +233,8 @@ def reading(box, r, backwards):
 
 
 def shown(value, row=None):
+    if isinstance(value, list):
+        return ", ".join(shown(v, row) for v in value)
     text = {True: "Yes", False: "No"}.get(value, value) if isinstance(value, bool) else value
     return esc(str(text)) + (" " + esc(row["unit"]) if row and row.get("unit") else "")
 
@@ -251,8 +253,8 @@ def export(box):
     def properties(values):
         if not values:
             return ""
-        rows = "".join(f"<tr><th>{esc(name)}</th><td>{shown(value, box.by_label.get(name))}</td></tr>"
-                       for name, value in values.items())
+        rows = "".join(f"<tr><th>{esc(name)}</th><td>{shown(value_of(value), box.by_label.get(name))}</td></tr>"
+                       for name, value in values.items() if value_of(value) is not None)
         return f"<table>{rows}</table>"
 
     def relations(i):
@@ -265,7 +267,7 @@ def export(box):
                     line += f" <span class=\"meta\">{esc(r['note'])}</span>"
                 if r.get("properties"):
                     line += " <span class=\"meta\">(" + ", ".join(
-                        f"{esc(n)}: {shown(v, box.by_label.get(n))}" for n, v in r["properties"].items()) + ")</span>"
+                        f"{esc(n)}: {shown(value_of(v), box.by_label.get(n))}" for n, v in r["properties"].items() if value_of(v) is not None) + ")</span>"
                 lines.append(f"<li>{line}</li>")
         return '<ul class="rel">' + "".join(lines) + "</ul>" if lines else ""
 

@@ -418,13 +418,17 @@ class BoxCliTests(unittest.TestCase):
             "W06": {**two, "a.md.meta.json": {**note("A1"), "type": "hologram"}},
             "W07": {**two, "relations.jsonl": relation(type="subclass_of") + "\n" + relation(id="R2", **{"from": "A2"}, to="A1", type="subclass_of")},
             "W08": {"a.md": ""},
+            "W09": {**two, "a.md.meta.json": note("A1", properties={"p": [1, 2]}),
+                    "relation-labels.json": [{"id": "P1", "label": "p", "value": "integer"}]},
         }
         more = [  # the other ways a rule can fail
             ("E02", {"a.md": "", "a.md.meta.json": "{"}),
             ("E02", {"a.md": "", "a.md.meta.json": {"id": "A1", "type": "note"}}),
             ("E03", {**two, "relations.jsonl": relation() + "\n" + relation(type="cites")}),
             ("W06", {**two, "relations.jsonl": relation(type="teleports")}),
-            ("W06", {**two, "a.md.meta.json": note("A1", schemaVersion=4)}),
+            ("W06", {**two, "a.md.meta.json": note("A1", schemaVersion=5)}),
+            ("W03", {**two, "a.md.meta.json": note("A1", properties={"p": [1, "two"]}),
+                     "relation-labels.json": [{"id": "P1", "label": "p", "value": "integer", "many": True}]}),
         ]
         for rule, files in list(cases.items()) + more:
             with self.subTest(rule):
@@ -432,11 +436,46 @@ class BoxCliTests(unittest.TestCase):
                 self.assertIn(rule, self.rules(self.box(files)))
 
         shutil.rmtree(os.path.join(self.tmp, "Box"))
+        many = [{"id": "P1", "label": "p", "value": "integer", "many": True}]
+        self.assertEqual(self.rules(self.box({**two, "a.md.meta.json": note("A1", properties={"p": [1, 2]}), "relation-labels.json": many})),
+                         [], "several values under a row that says many")
+        shutil.rmtree(os.path.join(self.tmp, "Box"))
         words = [{"id": "W1", "label": "w"}, {"id": "P1", "label": "p", "value": "integer", "domain": "W1"}]
         self.assertNotIn("E06", self.rules(self.box({**two, "relation-labels.json": words})))
         stale = {"ro-crate-metadata.json": {"@graph": [{"@id": "./", "contentDigest": "sha256:0"}]}}
         self.assertEqual(Box(self.box(stale)).export_state(), "stale")
         self.assertIn(("W05", "ro-crate-metadata.json", "the export is stale"), validate.findings(Box(self.box(stale))))
+
+    def test_a_name_from_elsewhere_and_several_values_are_exported(self):
+        """Format.md §4 and §9: an item's and a row's iri are said beside their own names; a list is several values, in
+        every export, with what is not a plain value dropped from it."""
+        crew = {"id": "P1", "label": "Crew", "value": "text", "many": True, "iri": "https://example.org/crew"}
+        days = {"id": "P2", "label": "Landed on", "value": "date", "many": True}
+        word = {"id": "W1", "label": "flew on", "iri": "https://example.org/flewOn"}
+        meta = {"id": "A1", "type": "note", "title": "Apollo 11", "iri": "https://example.org/apollo11",
+                "properties": {"Crew": ["Armstrong", {"no": 1}, "Aldrin"], "Landed on": ["1969-07-20"], "Gone": [{"no": 1}]}}
+        folder = self.box({"a.md": "", "a.md.meta.json": meta, "relation-labels.json": [crew, days, word]})
+        box = Box(folder)
+        g = {e["@id"]: e for e in json.loads(jsonld.export(box))["@graph"]}
+        item = g["urn:uuid:a1"]
+        self.assertEqual(item["sameAs"], {"@id": "https://example.org/apollo11"})
+        self.assertEqual(item["uuid:p1"], ["Armstrong", "Aldrin"])
+        self.assertEqual(item["uuid:p2"], ["1969-07-20"])
+        self.assertNotIn("additionalProperty", item, "a list with nothing plain in it is no value")
+        self.assertEqual((g["urn:uuid:p1"]["many"], g["urn:uuid:p1"]["owl:equivalentProperty"]), (True, {"@id": "https://example.org/crew"}))
+        self.assertEqual(g["urn:uuid:w1"]["owl:equivalentProperty"], {"@id": "https://example.org/flewOn"})
+        sql = sqlite.script(box).decode()
+        self.assertIn("INSERT INTO item_values VALUES ('urn:uuid:a1', 'Crew', 'Armstrong', NULL, NULL, NULL);\n"
+                      "INSERT INTO item_values VALUES ('urn:uuid:a1', 'Crew', 'Aldrin', NULL, NULL, NULL);", sql)
+        self.assertIn("NULL, NULL, NULL, NULL, 'https://example.org/apollo11');", sql)
+        self.assertIn("'urn:uuid:p1', 'Crew', 'property', 'text', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, 'https://example.org/crew');", sql)
+        cypher_text = cypher.export(box).decode()
+        self.assertIn('`Crew`: ["Armstrong", "Aldrin"]', cypher_text)
+        self.assertIn('`Landed on`: [date("1969-07-20")]', cypher_text)
+        self.assertIn('iri: "https://example.org/apollo11"', cypher_text)
+        self.assertIn('many: true, iri: "https://example.org/crew"', cypher_text)
+        page = html.export(box).decode()
+        self.assertIn("<td>Armstrong, Aldrin</td>", page)
 
     def test_unpack_then_pack_keeps_every_file_and_date(self):
         for path in [SAMPLE] + APP_MADE:

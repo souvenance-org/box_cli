@@ -58,6 +58,7 @@ RO-Crate asks of ad-hoc terms. The context maps `owl` to `http://www.w3.org/2002
 | `emoji` | text | both | The emoji shown with the word. |
 | `required` | true/false | value property | Every member of the domain class must have a value. |
 | `preset` | any | value property | The value a new member starts with. |
+| `many` | true/false | value property | A member may have several values. |
 
 ## 3. Built-in relation words
 

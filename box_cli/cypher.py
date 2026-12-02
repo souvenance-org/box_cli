@@ -4,11 +4,11 @@ the same Box always gives the same bytes, and the app's port must give them too.
 import json
 import re
 
-from .box import place as place_of, reads, uid
+from .box import place as place_of, plain, reads, uid
 from .jsonld import ics_dates, urn
 
 # The keys every item may have; a property of the Box with one of these names gets " (property)" after it.
-FIXED = {"id", "box", "title", "type", "created", "modified", "note", "tags", "url", "location", "start", "end"}
+FIXED = {"id", "box", "title", "type", "created", "modified", "note", "tags", "url", "iri", "location", "start", "end"}
 
 
 def name(text):
@@ -43,15 +43,14 @@ def values(box, properties, taken):
     """The Box's values on an item or a relation, each with the type its row gives it."""
     out = []
     for key, value in sorted((properties or {}).items()):
-        if isinstance(value, (dict, list)) or value is None:
+        value = plain(value)
+        if value is None:
             continue
         row = box.by_label.get(key)
-        if row and row.get("value") == "date" and isinstance(value, str):
-            text = when(value)
-        elif row and row.get("value") == "yes_no" and isinstance(value, bool):
-            text = literal(value)
-        else:
-            text = literal(value)
+        date = row is not None and row.get("value") == "date"
+        one = lambda v: when(v) if date and isinstance(v, str) else literal(v)
+        # Several values are a list, each typed as one is.
+        text = "[" + ", ".join(one(v) for v in value) + "]" if isinstance(value, list) else one(value)
         out.append(f"{name(key + ' (property)' if key in taken else key)}: {text}")
     return out
 
@@ -73,6 +72,8 @@ def item_map(box, item):
         fields.append(f"tags: {literal(meta['tags'])}")
     if meta.get("originalURL"):
         fields.append(f"url: {literal(meta['originalURL'])}")
+    if meta.get("iri"):
+        fields.append(f"iri: {literal(meta['iri'])}")
     p = place_of(meta)
     if "lat" in p and "lng" in p:
         fields.append(f"location: point({{latitude: {literal(p['lat'])}, longitude: {literal(p['lng'])}}})")
@@ -102,11 +103,11 @@ def statements(box):
         row = box.rows[i]
         if "value" in row:
             fields = [f"label: {literal(row.get('label', ''))}", f"kind: {literal(row['value'])}"]
-            fields += [f"{k}: {literal(row[k])}" for k in ("unit", "required", "preset") if row.get(k) not in (None, "")]
+            fields += [f"{k}: {literal(row[k])}" for k in ("unit", "required", "preset", "many", "iri") if row.get(k) not in (None, "")]
             yield f"MERGE (w:Souvenance:Property {{id: {literal(urn(i))}}}) SET w += {{{', '.join(fields)}}};"
         else:
             fields = [f"label: {literal(row.get('label', ''))}"]
-            fields += [f"{k}: {literal(row[k])}" for k in ("inverse", "emoji") if row.get(k)]
+            fields += [f"{k}: {literal(row[k])}" for k in ("inverse", "emoji", "iri") if row.get(k)]
             yield f"MERGE (w:Souvenance:Word {{id: {literal(urn(i))}}}) SET w += {{{', '.join(fields)}}};"
         for key, kind in (("domain", "DOMAIN"), ("range", "RANGE")):
             if row.get(key) and uid(row[key]) in box.items:

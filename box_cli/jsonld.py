@@ -4,7 +4,7 @@ import plistlib
 import re
 
 from . import __version__
-from .box import STUBS, place as place_of, reads, types, uid
+from .box import STUBS, place as place_of, plain, reads, several, types, uid
 
 NS = "https://w3id.org/souvenance/ns#"
 RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
@@ -39,6 +39,7 @@ OWN = {
     "emoji": "The emoji shown with the word.",
     "required": "Every member of the domain class must have a value.",
     "preset": "The value a new member starts with.",
+    "many": "A member may have several values.",
     "related": "is related to",
     "atPlace": "is at (a place)",
     "atEvent": "is part of (an event)",
@@ -174,6 +175,9 @@ def property_values(box, entity, properties, values):
     """A value with a row under the row's key; one without as a PropertyValue of its own in `values` (RO-Crate wants
     the graph flat: no object inside another)."""
     for name, value in (properties or {}).items():
+        value = plain(value)
+        if value is None:
+            continue
         row = box.by_label.get(name)
         if row:
             add(entity, key_of(row["id"]), value)
@@ -226,7 +230,7 @@ def value_type(box, row):
     """The XML Schema type of a value property's values (VALUE_TYPE)."""
     if row["value"] != "date":
         return VALUE_TYPE.get(row["value"], "string")
-    values = [p.get(row.get("label")) for p in (item["meta"].get("properties") or {} for item in box.items.values())]
+    values = [v for p in (item["meta"].get("properties") or {} for item in box.items.values()) for v in several(p.get(row.get("label")))]
     return "date" if all(len(v) == 10 for v in values if isinstance(v, str)) else "dateTime"
 
 
@@ -295,6 +299,8 @@ def graph(box):
         add(e, "name", row.get("label"))
         add(e, "rdfs:label", row.get("label"))
         add(e, "emoji", row.get("emoji"))
+        # Its name where it came from (Format.md §9): the row stays itself, and says it is that one too.
+        add(e, "owl:equivalentProperty", ref(row["iri"]) if isinstance(row.get("iri"), str) and row["iri"] else None)
         if row.get("inverse") and not prop:
             # The other end's reading is a property of its own, named as the app's OWL export names it.
             inverses.append({"@id": "urn:souvenance:inverse:" + row["id"].lower(), "@type": PROPERTY + ["owl:ObjectProperty"],
@@ -304,7 +310,7 @@ def graph(box):
         if prop:
             add(e, "rdfs:range", ref(XSD + value_type(box, row)))
             add(e, "unitText", row.get("unit"))
-            for key in ("required", "preset"):
+            for key in ("required", "preset", "many"):
                 if key in row:
                     e[key] = row[key]
         else:
@@ -328,6 +334,8 @@ def graph(box):
         add(e, "dateModified", meta.get("modified"))
         add(e, "keywords", one(meta.get("tags") or []))
         add(e, "url", link_url(box, item))
+        # Its name where it came from (Format.md §4): the item stays itself, and is that one too.
+        add(e, "sameAs", ref(meta["iri"]) if isinstance(meta.get("iri"), str) and meta["iri"] else None)
         picture = (meta.get("picture") or {}).get("item")
         add(e, "image", ref(urn(picture)) if picture and uid(picture) in box.items else None)
         for key in ("width", "height"):

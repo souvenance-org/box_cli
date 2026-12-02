@@ -15,6 +15,7 @@
     "emoji": "https://w3id.org/souvenance/ns#emoji",
     "required": "https://w3id.org/souvenance/ns#required",
     "preset": "https://w3id.org/souvenance/ns#preset",
+    "many": "https://w3id.org/souvenance/ns#many",
 
     "related": "https://w3id.org/souvenance/ns#related",
     "atPlace": "https://w3id.org/souvenance/ns#atPlace",

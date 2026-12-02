@@ -86,6 +86,21 @@ def uid(value):
     return str(value).upper()
 
 
+def plain(value):
+    """A property's value as the format reads it (Format.md §4): a string, number or boolean, or a list of them from
+    which anything else is dropped; None for what is no value (an object, null, a list left empty)."""
+    if isinstance(value, (str, int, float)):
+        return value
+    if isinstance(value, list):
+        return [v for v in value if isinstance(v, (str, int, float))] or None
+    return None
+
+
+def several(value):
+    """A value's values: a list's, else itself alone."""
+    return value if isinstance(value, list) else [value]
+
+
 class Box:
     def __init__(self, path):
         self.path = path

@@ -237,6 +237,7 @@ Warnings (exit 1 only with `--strict`):
 | W06 | An item type, relation type or `schemaVersion` this tool does not know. |
 | W07 | "Is a kind of" forms a cycle. |
 | W08 | A content file has no sidecar. |
+| W09 | A property has several values (a list) and its row does not say `many`. |
 
 ### 4.4 The HTML preview
 
