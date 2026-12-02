@@ -103,7 +103,7 @@ def statements(box):
         row = box.rows[i]
         if "value" in row:
             fields = [f"label: {literal(row.get('label', ''))}", f"kind: {literal(row['value'])}"]
-            fields += [f"{k}: {literal(row[k])}" for k in ("unit", "required", "preset", "many", "iri") if row.get(k) not in (None, "")]
+            fields += [f"{k}: {literal(row[k])}" for k in ("unit", "required", "preset", "many", "choices", "iri") if row.get(k) not in (None, "")]
             yield f"MERGE (w:Souvenance:Property {{id: {literal(urn(i))}}}) SET w += {{{', '.join(fields)}}};"
         else:
             fields = [f"label: {literal(row.get('label', ''))}"]

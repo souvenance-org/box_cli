@@ -1,5 +1,6 @@
 """The rules of plan 4.3. Errors are E.., warnings W..; a finding is (rule, where, message)."""
 import datetime
+import re
 
 from .box import plain, several, types, uid
 
@@ -19,6 +20,9 @@ def fits(value, kind):
         return number and float(value).is_integer()
     if kind == "number":
         return number
+    if kind == "link":
+        # A web address: a scheme, then no spaces (https://…, mailto:…).
+        return isinstance(value, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9+.-]*:\S+", value) is not None
     if kind == "date":
         try:
             datetime.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
@@ -42,6 +46,9 @@ def findings(box):
                 continue
             elif not all(fits(v, row.get("value")) for v in several(value)):
                 out.append(("W03", where, f'"{name}" is {value!r}, not a {row.get("value")}'))
+            elif row.get("value") == "choice" and isinstance(row.get("choices"), list) \
+                    and not all(v in row["choices"] for v in several(value)):
+                out.append(("W10", where, f'"{name}" is {value!r}, not one of its choices'))
             elif isinstance(value, list) and row.get("many") is not True:
                 out.append(("W09", where, f'"{name}" has several values; its row does not say many'))
         for row in box.by_label.values():

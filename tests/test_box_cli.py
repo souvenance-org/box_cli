@@ -468,7 +468,7 @@ class BoxCliTests(unittest.TestCase):
         self.assertIn("INSERT INTO item_values VALUES ('urn:uuid:a1', 'Crew', 'Armstrong', NULL, NULL, NULL);\n"
                       "INSERT INTO item_values VALUES ('urn:uuid:a1', 'Crew', 'Aldrin', NULL, NULL, NULL);", sql)
         self.assertIn("NULL, NULL, NULL, NULL, 'https://example.org/apollo11');", sql)
-        self.assertIn("'urn:uuid:p1', 'Crew', 'property', 'text', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, 'https://example.org/crew');", sql)
+        self.assertIn("'urn:uuid:p1', 'Crew', 'property', 'text', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, 'https://example.org/crew', NULL);", sql)
         cypher_text = cypher.export(box).decode()
         self.assertIn('`Crew`: ["Armstrong", "Aldrin"]', cypher_text)
         self.assertIn('`Landed on`: [date("1969-07-20")]', cypher_text)
@@ -476,6 +476,25 @@ class BoxCliTests(unittest.TestCase):
         self.assertIn('many: true, iri: "https://example.org/crew"', cypher_text)
         page = html.export(box).decode()
         self.assertIn("<td>Armstrong, Aldrin</td>", page)
+
+    def test_a_link_and_a_choice_are_kinds_of_value(self):
+        """Format.md §9: a link is a web address, a choice one of its row's choices, in order."""
+        site = {"id": "P1", "label": "Site", "value": "link"}
+        outcome = {"id": "P2", "label": "Outcome", "value": "choice", "choices": ["Landed", "Aborted", "Orbit only"]}
+        rows = [site, outcome]
+        def box(properties):
+            meta = {"id": "A1", "type": "note", "title": "a", "created": "2026-01-01T00:00:00Z", "properties": properties}
+            return self.box({"a.md": "", "a.md.meta.json": meta, "relation-labels.json": rows})
+        good = box({"Site": "https://www.nasa.gov/apollo-11", "Outcome": "Landed"})
+        self.assertEqual(self.rules(good), [])
+        self.assertEqual(self.rules(box({"Site": "nasa gov", "Outcome": "Crashed"})), ["W03", "W10"])
+        good = Box(good)
+        g = {e["@id"]: e for e in json.loads(jsonld.export(good))["@graph"]}
+        self.assertEqual(g["urn:uuid:p1"]["rdfs:range"], {"@id": "http://www.w3.org/2001/XMLSchema#anyURI"})
+        self.assertEqual(g["urn:uuid:p2"]["choices"], ["Landed", "Aborted", "Orbit only"])
+        self.assertIn("""'choice', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '["Landed", "Aborted", "Orbit only"]');""",
+                      sqlite.script(good).decode())
+        self.assertIn('choices: ["Landed", "Aborted", "Orbit only"]', cypher.export(good).decode())
 
     def test_a_class_is_an_item_of_its_own(self):
         """Format.md §3: an item of type class is a class before anything is one, in every export; a note something is a

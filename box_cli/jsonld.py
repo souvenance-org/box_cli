@@ -40,6 +40,7 @@ OWN = {
     "required": "Every member of the domain class must have a value.",
     "preset": "The value a new member starts with.",
     "many": "A member may have several values.",
+    "choices": "The values a member may choose from, in the order offered.",
     "related": "is related to",
     "atPlace": "is at (a place)",
     "atEvent": "is part of (an event)",
@@ -56,7 +57,7 @@ STANDARD = {"related": ("rdfs:subPropertyOf", "http://purl.org/dc/terms/relation
             "atPlace": ("rdfs:subPropertyOf", "http://schema.org/contentLocation"),
             "isSourceFor": ("owl:inverseOf", "http://schema.org/isBasedOn")}
 # A value property's kind as an XML Schema type, as the app's OWL export writes it; a date is a day only when every value is.
-VALUE_TYPE = {"text": "string", "integer": "integer", "number": "decimal", "yes_no": "boolean"}
+VALUE_TYPE = {"text": "string", "integer": "integer", "number": "decimal", "yes_no": "boolean", "link": "anyURI", "choice": "string"}
 CONTEXT = {**{term: NS + term for term in OWN},
            "from": RDF + "subject", "word": RDF + "predicate", "to": RDF + "object", "uuid": "urn:uuid:", "owl": OWL}
 
@@ -319,7 +320,7 @@ def graph(box):
         if prop:
             add(e, "rdfs:range", ref(XSD + value_type(box, row)))
             add(e, "unitText", row.get("unit"))
-            for key in ("required", "preset", "many"):
+            for key in ("required", "preset", "many", "choices"):
                 if key in row:
                     e[key] = row[key]
         else:

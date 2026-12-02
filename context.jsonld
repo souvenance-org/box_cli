@@ -16,6 +16,7 @@
     "required": "https://w3id.org/souvenance/ns#required",
     "preset": "https://w3id.org/souvenance/ns#preset",
     "many": "https://w3id.org/souvenance/ns#many",
+    "choices": "https://w3id.org/souvenance/ns#choices",
 
     "related": "https://w3id.org/souvenance/ns#related",
     "atPlace": "https://w3id.org/souvenance/ns#atPlace",

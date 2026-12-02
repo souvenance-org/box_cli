@@ -238,6 +238,7 @@ Warnings (exit 1 only with `--strict`):
 | W07 | "Is a kind of" forms a cycle. |
 | W08 | A content file has no sidecar. |
 | W09 | A property has several values (a list) and its row does not say `many`. |
+| W10 | A `choice` property has a value that is not one of its row's `choices`. |
 
 ### 4.4 The HTML preview
 
