@@ -426,7 +426,7 @@ class BoxCliTests(unittest.TestCase):
             ("E02", {"a.md": "", "a.md.meta.json": {"id": "A1", "type": "note"}}),
             ("E03", {**two, "relations.jsonl": relation() + "\n" + relation(type="cites")}),
             ("W06", {**two, "relations.jsonl": relation(type="teleports")}),
-            ("W06", {**two, "a.md.meta.json": note("A1", schemaVersion=5)}),
+            ("W06", {**two, "a.md.meta.json": note("A1", schemaVersion=6)}),
             ("W03", {**two, "a.md.meta.json": note("A1", properties={"p": [1, "two"]}),
                      "relation-labels.json": [{"id": "P1", "label": "p", "value": "integer", "many": True}]}),
         ]
@@ -476,6 +476,23 @@ class BoxCliTests(unittest.TestCase):
         self.assertIn('many: true, iri: "https://example.org/crew"', cypher_text)
         page = html.export(box).decode()
         self.assertIn("<td>Armstrong, Aldrin</td>", page)
+
+    def test_a_class_is_an_item_of_its_own(self):
+        """Format.md §3: an item of type class is a class before anything is one, in every export; a note something is a
+        stays one too (a Box from before the type)."""
+        folder = self.box({"Mission.md": "# Mission\n\nA flight with a crew.\n",
+                           "Mission.md.meta.json": {"id": "C1", "type": "class", "title": "Mission"},
+                           "Rocket.md": "", "Rocket.md.meta.json": {"id": "N1", "type": "note", "title": "Rocket"},
+                           "Saturn V.md": "", "Saturn V.md.meta.json": {"id": "A1", "type": "note", "title": "Saturn V"},
+                           "relations.jsonl": json.dumps({"id": "R1", "from": "A1", "to": "N1", "types": ["instance_of"]})})
+        box = Box(folder)
+        self.assertEqual(box.classes, {"C1", "N1"})
+        self.assertEqual(self.rules(folder), [])
+        g = {e["@id"]: e for e in json.loads(jsonld.export(box))["@graph"]}
+        self.assertEqual(g["urn:uuid:c1"]["@type"], ["DefinedTerm", "rdfs:Class"])
+        self.assertEqual(g["urn:uuid:c1"]["description"], "A flight with a crew.")
+        self.assertIn("SET n:`Class`, n += {", cypher.export(box).decode())
+        self.assertIn("<h3>Classes</h3>", html.export(box).decode())
 
     def test_unpack_then_pack_keeps_every_file_and_date(self):
         for path in [SAMPLE] + APP_MADE:

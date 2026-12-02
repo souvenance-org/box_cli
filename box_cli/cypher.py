@@ -95,7 +95,7 @@ def statements(box):
     titles = {i: it["meta"]["title"] for i, it in box.items.items()}
     for i in sorted(box.items):
         item = box.items[i]
-        labels = [kind_label(item["meta"]["type"])] + (["Class"] if i in box.classes else [])
+        labels = [kind_label(item["meta"]["type"])] + (["Class"] if i in box.classes and item["meta"]["type"] != "class" else [])
         labels += sorted({titles[c] for c in box.classes_of(i)})
         yield (f"MERGE (n:Souvenance:Item {{id: {literal(urn(i))}}}) SET n:{':'.join(name(l) for l in labels)}, "
                f"n += {{{', '.join(item_map(box, item))}}};")

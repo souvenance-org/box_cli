@@ -212,7 +212,8 @@ class Box:
         self.rows = {uid(r["id"]): r for r in rows or [] if isinstance(r, dict) and "id" in r}
         self.by_label = {r.get("label"): r for r in self.rows.values() if "value" in r}
 
-        # A class is what something "is a", either end of "is a kind of", or what a row joins (plan 6.1).
+        # A class is an item of type class (Format.md §3), what something "is a", either end of "is a kind of", or what a
+        # row joins (plan 6.1): a Box from before the type has its classes as notes.
         self.is_a, self.kind_of = {}, {}
         for r in self.relations:
             if r.get("to") and "instance_of" in types(r):
@@ -221,7 +222,8 @@ class Box:
                 self.kind_of.setdefault(uid(r["from"]), []).append(uid(r["to"]))
         named = {uid(r[k]) for r in self.rows.values() for k in ("domain", "range") if r.get(k)}
         self.classes = ({c for cs in self.is_a.values() for c in cs} | set(self.kind_of)
-                        | {c for cs in self.kind_of.values() for c in cs} | named) & set(self.items)
+                        | {c for cs in self.kind_of.values() for c in cs} | named
+                        | {i for i, item in self.items.items() if item["meta"].get("type") == "class"}) & set(self.items)
 
     def classes_of(self, item):
         """Every class the item is one of: what it "is a", and all those are a kind of (as Ontology.misfits)."""

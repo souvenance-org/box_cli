@@ -68,7 +68,7 @@ WIKIDATA = {"Photos": ["Q19788937"], "Finder": ["Q910951"], "Voice Memos": ["Q70
 # sourceApp values that name no app: made by hand (the default), or shared in from an app the share sheet does not name.
 NO_APP = {"Manual": "Made by hand", "Shared": "Shared in from another app"}
 
-SCHEMA_TYPE = {"note": "NoteDigitalDocument", "link": "WebPage", "person": "Person", "event": "Event",
+SCHEMA_TYPE = {"class": "DefinedTerm", "note": "NoteDigitalDocument", "link": "WebPage", "person": "Person", "event": "Event",
                "place": "Place", "image": "ImageObject", "data": "SpreadsheetDigitalDocument"}
 # Relation type → (the key on the item, the word's full IRI).
 BUILT_IN = {"instance_of": ("@type", RDF + "type"),

@@ -4,10 +4,10 @@ import datetime
 from .box import plain, several, types, uid
 
 ITEM_TYPES = {"note", "link", "image", "voice_memo", "person", "event", "place", "data", "pdf", "sketch",
-              "sheet", "record", "file"}
+              "sheet", "record", "file", "class"}
 RELATION_TYPES = {"contains_person", "at_place", "at_event", "is_source_for", "related", "reacted_with",
                   "with_person", "parent_of", "instance_of", "subclass_of", "cites"}
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 def fits(value, kind):
