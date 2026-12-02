@@ -56,6 +56,8 @@ STANDARD = {"related": ("rdfs:subPropertyOf", "http://purl.org/dc/terms/relation
             "containsPerson": ("rdfs:subPropertyOf", "http://xmlns.com/foaf/0.1/depicts"),
             "atPlace": ("rdfs:subPropertyOf", "http://schema.org/contentLocation"),
             "isSourceFor": ("owl:inverseOf", "http://schema.org/isBasedOn")}
+# A relation row's characteristics (Format.md §9) and the OWL kind of property each makes it.
+CHARACTERISTIC = {"symmetric": "owl:SymmetricProperty", "transitive": "owl:TransitiveProperty", "functional": "owl:FunctionalProperty"}
 # A value property's kind as an XML Schema type, as the app's OWL export writes it; a date is a day only when every value is.
 VALUE_TYPE = {"text": "string", "integer": "integer", "number": "decimal", "yes_no": "boolean", "link": "anyURI", "choice": "string"}
 CONTEXT = {**{term: NS + term for term in OWN},
@@ -304,7 +306,9 @@ def graph(box):
 
     for row in box.rows.values():
         prop = "value" in row
-        e = {"@id": urn(row["id"]), "@type": PROPERTY + ["owl:DatatypeProperty" if prop else "owl:ObjectProperty"]}
+        e = {"@id": urn(row["id"]), "@type": PROPERTY + ["owl:DatatypeProperty" if prop else "owl:ObjectProperty"]
+             # How its relations behave (Format.md §9), as OWL's kinds of property.
+             + [CHARACTERISTIC[k] for k in CHARACTERISTIC if not prop and row.get(k) is True]}
         add(e, "name", row.get("label"))
         add(e, "rdfs:label", row.get("label"))
         add(e, "emoji", row.get("emoji"))

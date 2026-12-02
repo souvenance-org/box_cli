@@ -87,6 +87,20 @@ def findings(box):
                                               f'{title(end)} is not a {title(wanted)}'))
         values(where, relation.get("properties"), {uid(relation.get("relation") or "")})
 
+    # A relation row that says "only one" (functional): an item has it to one other at most; one that also reads the
+    # same both ways counts its other end too.
+    partners = {}
+    for relation in box.relations:
+        row = box.row_of(relation)
+        ends = [uid(relation.get(k) or "") for k in ("from", "to")]
+        if row and row.get("functional") is True and "value" not in row and all(e in box.items for e in ends):
+            pairs = [ends] + ([ends[::-1]] if row.get("symmetric") is True else [])
+            for one, other in pairs:
+                partners.setdefault((one, uid(row["id"])), set()).add(other)
+    for (item, row_id), others in sorted(partners.items()):
+        if len(others) > 1:
+            out.append(("W11", box.items[item]["path"], f'has "{box.rows[row_id].get("label")}" to {len(others)}; only one is meant'))
+
     for row in box.rows.values():
         for key in ("domain", "range"):
             target = uid(row.get(key) or "")

@@ -496,6 +496,28 @@ class BoxCliTests(unittest.TestCase):
                       sqlite.script(good).decode())
         self.assertIn('choices: ["Landed", "Aborted", "Orbit only"]', cypher.export(good).decode())
 
+    def test_how_relations_behave(self):
+        """Format.md §9: symmetric, transitive and functional, as OWL's kinds of property; only one is checked."""
+        married = {"id": "W1", "label": "is married to", "symmetric": True, "functional": True}
+        part = {"id": "W2", "label": "is part of", "transitive": True}
+        def meta(i):
+            return {"id": i, "type": "note", "title": i, "created": "2026-01-01T00:00:00Z"}
+        def rel(i, a, b, row):
+            return json.dumps({"id": i, "from": a, "to": b, "types": ["related"], "relation": row})
+        files = {f"{i}.md": "" for i in ("A1", "A2", "A3")}
+        files.update({f"{i}.md.meta.json": meta(i) for i in ("A1", "A2", "A3")})
+        files["relation-labels.json"] = [married, part]
+        files["relations.jsonl"] = rel("R1", "A1", "A2", "W1") + "\n" + rel("R2", "A2", "A3", "W2") + "\n"
+        self.assertEqual(self.rules(self.box(files)), [])
+        g = {e["@id"]: e for e in json.loads(jsonld.export(Box(self.box(files))))["@graph"]}
+        self.assertIn("owl:SymmetricProperty", g["urn:uuid:w1"]["@type"])
+        self.assertIn("owl:FunctionalProperty", g["urn:uuid:w1"]["@type"])
+        self.assertIn("owl:TransitiveProperty", g["urn:uuid:w2"]["@type"])
+        self.assertIn('symmetric: true, functional: true', cypher.export(Box(self.box(files))).decode())
+        # A3 married to A2, who is married to A1 already: read both ways, A2 has two.
+        files["relations.jsonl"] += rel("R3", "A3", "A2", "W1") + "\n"
+        self.assertEqual(self.rules(self.box(files)), ["W11"])
+
     def test_a_class_is_an_item_of_its_own(self):
         """Format.md §3: an item of type class is a class before anything is one, in every export; a note something is a
         stays one too (a Box from before the type)."""

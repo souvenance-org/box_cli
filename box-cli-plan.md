@@ -239,6 +239,7 @@ Warnings (exit 1 only with `--strict`):
 | W08 | A content file has no sidecar. |
 | W09 | A property has several values (a list) and its row does not say `many`. |
 | W10 | A `choice` property has a value that is not one of its row's `choices`. |
+| W11 | An item has a `functional` ("only one") relation to more than one other. |
 
 ### 4.4 The HTML preview
 

@@ -107,7 +107,7 @@ def statements(box):
             yield f"MERGE (w:Souvenance:Property {{id: {literal(urn(i))}}}) SET w += {{{', '.join(fields)}}};"
         else:
             fields = [f"label: {literal(row.get('label', ''))}"]
-            fields += [f"{k}: {literal(row[k])}" for k in ("inverse", "emoji", "iri") if row.get(k)]
+            fields += [f"{k}: {literal(row[k])}" for k in ("inverse", "emoji", "symmetric", "transitive", "functional", "iri") if row.get(k)]
             yield f"MERGE (w:Souvenance:Word {{id: {literal(urn(i))}}}) SET w += {{{', '.join(fields)}}};"
         for key, kind in (("domain", "DOMAIN"), ("range", "RANGE")):
             if row.get(key) and uid(row[key]) in box.items:
