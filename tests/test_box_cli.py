@@ -262,6 +262,22 @@ class BoxCliTests(unittest.TestCase):
             crate = json.load(f)["@context"]
         self.assertEqual(set(jsonld.CONTEXT) & set(crate), set())
 
+    def test_new_kinds_fit(self):
+        """The kinds written as strings: what fits and what does not, as BoxesCore reads them."""
+        from box_cli.validate import fits
+        good = {"decimal": ["12.50", "-3", "0.001"], "money": ["19.99"], "time": ["09:00", "23:59:59"],
+                "duration": ["PT2H30M", "P3D", "P1DT12H", "PT45S", "PT1.5S"],
+                "network": ["192.168.1.10", "10.0.0.0/8", "2001:db8::1", "08:00:2b:01:02:03"]}
+        bad = {"decimal": ["12,50", "1e3", ".5", 12.5], "money": ["€19.99"], "time": ["24:00", "9:00", "09:60"],
+               "duration": ["2h", "P", "PT", "P1DT"], "network": ["300.1.1.1", "example.org", "08:00:2B:01:02:03"]}
+        for kind, values in good.items():
+            for value in values:
+                self.assertTrue(fits(value, kind), f"{kind}: {value}")
+        for kind, values in bad.items():
+            for value in values:
+                self.assertFalse(fits(value, kind), f"{kind}: {value}")
+        self.assertEqual(jsonld.VALUE_TYPE["duration"], "duration")
+
     def test_the_stack_is_an_item_list(self):
         """A package's stack.json is the crate's ItemList: a ListItem a Sheet, in its position; what is not in the Box is left out."""
         with tempfile.TemporaryDirectory() as folder:

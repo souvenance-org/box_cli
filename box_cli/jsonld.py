@@ -59,7 +59,8 @@ STANDARD = {"related": ("rdfs:subPropertyOf", "http://purl.org/dc/terms/relation
 # A relation row's characteristics (Format.md §9) and the OWL kind of property each makes it.
 CHARACTERISTIC = {"symmetric": "owl:SymmetricProperty", "transitive": "owl:TransitiveProperty", "functional": "owl:FunctionalProperty"}
 # A value property's kind as an XML Schema type, as the app's OWL export writes it; a date is a day only when every value is.
-VALUE_TYPE = {"text": "string", "integer": "integer", "number": "decimal", "yes_no": "boolean", "link": "anyURI", "choice": "string"}
+VALUE_TYPE = {"text": "string", "integer": "integer", "number": "decimal", "yes_no": "boolean", "link": "anyURI", "choice": "string",
+              "decimal": "decimal", "money": "decimal", "time": "time", "duration": "duration", "network": "string"}
 CONTEXT = {**{term: NS + term for term in OWN},
            "from": RDF + "subject", "word": RDF + "predicate", "to": RDF + "object", "uuid": "urn:uuid:", "owl": OWL}
 

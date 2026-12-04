@@ -1,5 +1,6 @@
 """The rules of plan 4.3. Errors are E.., warnings W..; a finding is (rule, where, message)."""
 import datetime
+import ipaddress
 import re
 
 from .box import plain, several, types, uid
@@ -27,6 +28,24 @@ def fits(value, kind):
         try:
             datetime.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
             return isinstance(value, str)
+        except ValueError:
+            return False
+    # The kinds written as strings (Format.md §9): an exact decimal, a time of day, an ISO 8601 duration, a network address.
+    if kind in ("decimal", "money"):
+        return isinstance(value, str) and re.fullmatch(r"-?\d+(\.\d+)?", value) is not None
+    if kind == "time":
+        return isinstance(value, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?", value) is not None
+    if kind == "duration":
+        return isinstance(value, str) and value not in ("P", "PT") and \
+            re.fullmatch(r"P(\d+D)?(T(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?", value) is not None and not value.endswith("T")
+    if kind == "network":
+        if not isinstance(value, str):
+            return False
+        if re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", value):
+            return True
+        try:
+            ipaddress.ip_interface(value)
+            return True
         except ValueError:
             return False
     return isinstance(value, str)
