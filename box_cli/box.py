@@ -9,7 +9,7 @@ import time
 import unicodedata
 import zipfile
 
-INDEX = {"memory.json", "relations.jsonl", "relation-labels.json", "stack.json", "film.json", "deck.json"}
+INDEX = {"memory.json", "relations.jsonl", "relation-labels.json", "stack.json", "film.json", "deck.json", "questions.json"}
 EXPORT = ("ro-crate-metadata.json", "ro-crate-preview.html")
 # The viewer's page at the Box's top, known by its mark: a Box's own index.html (a saved web page) stays an item.
 VIEWER_PAGE = "index.html"
@@ -207,6 +207,15 @@ class Box:
                     continue
                 seen.add(uid(relation["id"]))
                 self.relations.append(relation)
+
+        # The Stack (Format.md §10): Sheet ids in the order the Box is told. One that does not read is no Stack.
+        self.stack = []
+        if "stack.json" in names:
+            try:
+                told = json.loads(self.read("stack.json"))
+                self.stack = [uid(s) for s in told if isinstance(s, str)] if isinstance(told, list) else []
+            except ValueError:
+                pass
 
         rows = self._json("relation-labels.json", "E05") if "relation-labels.json" in names else []
         self.rows = {uid(r["id"]): r for r in rows or [] if isinstance(r, dict) and "id" in r}

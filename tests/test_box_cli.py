@@ -262,6 +262,31 @@ class BoxCliTests(unittest.TestCase):
             crate = json.load(f)["@context"]
         self.assertEqual(set(jsonld.CONTEXT) & set(crate), set())
 
+    def test_the_stack_is_an_item_list(self):
+        """A package's stack.json is the crate's ItemList: a ListItem a Sheet, in its position; what is not in the Box is left out."""
+        with tempfile.TemporaryDirectory() as folder:
+            with zipfile.ZipFile(APP_MADE[0]) as z:
+                z.extractall(folder)
+            top = os.path.join(folder, os.listdir(folder)[0])
+            ids = list(Box(top).items)[:2]
+            with open(os.path.join(top, "stack.json"), "w", encoding="utf-8") as f:
+                json.dump([ids[1], "00000000-0000-0000-0000-000000000000", ids[0]], f)
+            with open(os.path.join(top, "questions.json"), "w", encoding="utf-8") as f:
+                json.dump([], f)
+            box = Box(top)
+            self.assertNotIn("questions.json", box.content, "one of the package's own files, no content")
+            graph = {e["@id"]: e for e in jsonld.graph(box)}
+            self.assertEqual(graph["#stack"]["numberOfItems"], 2)
+            self.assertEqual(graph["#stack"]["itemListElement"], [{"@id": "#stack-1"}, {"@id": "#stack-2"}])
+            self.assertEqual([graph[f"#stack-{n}"]["item"]["@id"] for n in (1, 2)], [jsonld.urn(ids[1]), jsonld.urn(ids[0])])
+            self.assertEqual([graph[f"#stack-{n}"]["position"] for n in (1, 2)], [1, 2])
+            self.assertIn({"@id": "#stack"}, graph["./"]["mentions"])
+            with open(os.path.join(folder, "with-stack.json"), "wb") as f:
+                f.write(jsonld.export(box))
+            if os.environ.get("KEEP_STACK_EXPORT"):
+                shutil.copytree(top, os.environ["KEEP_STACK_EXPORT"], dirs_exist_ok=True)
+                shutil.copy(os.path.join(folder, "with-stack.json"), os.environ["KEEP_STACK_EXPORT"] + ".json")
+
     def test_exports_are_as_expected(self):
         """UPDATE_FIXTURES=1 rewrites ../box-fixtures/expected/<name>.ro-crate-metadata.json and .ro-crate-preview.html."""
         for path in APP_MADE:

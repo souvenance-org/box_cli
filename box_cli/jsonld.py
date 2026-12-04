@@ -394,6 +394,16 @@ def graph(box):
         property_values(box, e, r.get("properties"), values)
         relations.append(e)
 
+    # The Stack: the Box told in the order someone chose. schema.org's ItemList, each Sheet a ListItem with its
+    # position: a JSON-LD array is a set, and only the position keeps the order as RDF.
+    told = [s for s in box.stack if s in items]
+    lists = []
+    if told:
+        lists.append({"@id": "#stack", "@type": "ItemList", "name": "Stack", "numberOfItems": len(told),
+                      "itemListElement": one([ref(f"#stack-{n}") for n in range(1, len(told) + 1)])})
+        lists += [{"@id": f"#stack-{n}", "@type": "ListItem", "name": f"{n}. {title(s)}", "position": n, "item": ref(urn(s))}
+                  for n, s in enumerate(told, 1)]
+
     for path in box.content:
         if path.endswith(STUBS):
             continue
@@ -414,7 +424,7 @@ def graph(box):
     # RO-Crate asks that the profile the root conforms to is described in the crate.
     profile = {"@id": PROFILE, "@type": ["CreativeWork", "Profile"], "name": "Souvenance Box", "version": PROFILE_VERSION}
     extras = [e for e in (identifier, licensed, contact, organisation) if e]
-    entities = [descriptor, root, profile] + extras + ([author] if author else []) + by_id(definitions()) + by_id(sets.values()) + by_id(words + inverses) + by_id(items.values()) + by_id(geos) + by_id(values) + by_id(relations) + by_id(files) + made
+    entities = [descriptor, root, profile] + extras + ([author] if author else []) + by_id(definitions()) + by_id(sets.values()) + by_id(words + inverses) + by_id(items.values()) + by_id(geos) + by_id(values) + by_id(relations) + lists + by_id(files) + made
     return described(entities, root)
 
 
