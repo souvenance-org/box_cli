@@ -4,7 +4,7 @@ import plistlib
 import re
 
 from . import __version__
-from .box import STUBS, place as place_of, plain, reads, several, types, uid
+from .box import READS, STUBS, place as place_of, plain, reads, several, types, uid
 
 NS = "https://w3id.org/souvenance/ns#"
 RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
@@ -238,6 +238,209 @@ def value_type(box, row):
     return "date" if all(len(v) == 10 for v in values if isinstance(v, str)) else "dateTime"
 
 
+# A sentence's quantifier (Format.md §6) in the order a tree is read, and a count's OWL words: plain, with an other end,
+# and how it reads.
+QUANTIFIERS = ("some", "only", "value", "atLeast", "atMost", "exactly")
+COUNTS = {"atLeast": ("owl:minCardinality", "owl:minQualifiedCardinality", "at least"),
+          "atMost": ("owl:maxCardinality", "owl:maxQualifiedCardinality", "at most"),
+          "exactly": ("owl:cardinality", "owl:qualifiedCardinality", "exactly")}
+
+
+class Unwritten(Exception):
+    """An expression the crate does not say (yet): what a property holds, a word without a row, a class not in the Box."""
+
+
+def count(n):
+    """A count as OWL asks it: a whole number that is not negative, with its type by its full address."""
+    whole = isinstance(n, (int, float)) and not isinstance(n, bool) and n >= 0 and n == int(n)
+    return {"@value": str(int(n) if whole else 0), "@type": XSD + "nonNegativeInteger"}
+
+
+def quantifier(relation):
+    """The relation's quantifier when it is a sentence about every member of its from class (Format.md §6), else None."""
+    q = relation.get("quantifier")
+    return q if isinstance(q, dict) and q.get("kind") in QUANTIFIERS else None
+
+
+def expressions(box, items, title):
+    """What a class says of every member, as the OWL class expressions the app's OWL export makes (Bas, 2026-12-08): a
+    definition (owl:equivalentClass), a condition and a quantified relation (rdfs:subClassOf). Each part is an entity of
+    its own with a blank id, `_:<class id>-<n>`, numbered a class in the order written: the definition, the conditions,
+    the sentences by date; a part before its parts, a list's cells after them. Optional content of the profile: an
+    expression that cannot be said whole is left out whole, and the sidecar still has it."""
+    out = []
+    for cls in sorted(items):
+        meta, made, n = box.items[cls]["meta"], [], 0
+
+        def new(kind, name=None):
+            nonlocal n
+            n += 1
+            e = {"@id": f"_:{cls.lower()}-{n}", "@type": kind}
+            add(e, "name", name)
+            made.append(e)
+            return e
+
+        def known(i):
+            if not isinstance(i, str) or uid(i) not in items:
+                raise Unwritten(i)
+            return uid(i)
+
+        def word(relation):
+            """(the word's IRI, how it reads) of a restriction's relation: a row, a row read backwards, a built-in type."""
+            if not isinstance(relation, str):
+                raise Unwritten(relation)
+            row = box.rows.get(uid(relation))
+            if row:
+                return urn(relation), row.get("label") or ""
+            if relation.startswith("inverse:"):
+                row = box.rows.get(uid(relation[8:]))
+                if row and row.get("inverse") and "value" not in row:
+                    return "urn:souvenance:inverse:" + relation[8:].lower(), row["inverse"]
+            if relation.startswith("type:") and relation[5:] in BUILT_IN:
+                return BUILT_IN[relation[5:]][1], READS[relation[5:]][0]
+            raise Unwritten(relation)
+
+        def cells(refs):
+            """RDF's own list: RO-Crate's JSON-LD is flat and its @graph has no order, so no @list."""
+            # A cell has nothing to say of itself, and RO-Crate wants every entity named: its place in the list.
+            ids = [new("rdf:List", f"Part {k} of {len(refs)}") for k in range(1, len(refs) + 1)]
+            for k, cell in enumerate(ids):
+                cell["rdf:first"] = refs[k]
+                cell["rdf:rest"] = ref(ids[k + 1]["@id"] if k + 1 < len(ids) else RDF + "nil")
+            return ref(ids[0]["@id"])
+
+        def words(tree, inner=False):
+            """The expression in plain words, as a name: "has commander some Astronaut"."""
+            if not isinstance(tree, dict):
+                raise Unwritten(tree)
+            if "class" in tree or "thing" in tree:
+                return title(known(tree.get("class", tree.get("thing"))))
+            if "and" in tree or "or" in tree:
+                key = "and" if "and" in tree else "or"
+                if not isinstance(tree[key], list) or not tree[key]:
+                    raise Unwritten(tree)
+                text = f" {key} ".join(words(x, True) for x in tree[key])
+            elif "not" in tree:
+                return "not " + words(tree["not"], True)
+            elif "oneOf" in tree:
+                if not isinstance(tree["oneOf"], list) or not tree["oneOf"]:
+                    raise Unwritten(tree)
+                return "one of " + ", ".join(title(known(i)) for i in tree["oneOf"])
+            else:
+                kind = next((k for k in QUANTIFIERS if k in tree), None)
+                if kind is None or "property" in tree or not isinstance(tree[kind], dict):
+                    raise Unwritten(tree)
+                part = tree[kind]
+                text = sentence(word(part.get("relation"))[1], kind, part.get("n"),
+                                words(part["to"], True) if part.get("to") is not None else None)
+            return f"({text})" if inner else text
+
+        def sentence(reading, kind, n, other):
+            how = f"{COUNTS[kind][2]} {count(n)['@value']}" if kind in COUNTS else kind
+            return " ".join(x for x in (reading, how, other or "anything") if x)
+
+        def restriction(kind, iri, name, n, filler):
+            """`filler` gives the other end once the restriction has its number, so a part comes before its parts."""
+            e = new("owl:Restriction", name)
+            e["owl:onProperty"] = ref(iri)
+            to = filler()
+            if kind == "some":
+                e["owl:someValuesFrom"] = to or ref(OWL + "Thing")
+            elif kind == "only":
+                e["owl:allValuesFrom"] = to or ref(OWL + "Thing")
+            elif kind == "value":
+                add(e, "owl:hasValue", to)
+            else:
+                e[COUNTS[kind][1 if to else 0]] = count(n)
+                add(e, "owl:onClass", to)
+            return ref(e["@id"])
+
+        def expression(tree):
+            name = words(tree)
+            if "class" in tree:
+                return ref(urn(known(tree["class"])))
+            if "thing" in tree or "oneOf" in tree:
+                e = new("owl:Class", name)
+                e["owl:oneOf"] = cells([ref(urn(known(i))) for i in tree.get("oneOf", [tree.get("thing")])])
+            elif "and" in tree or "or" in tree:
+                e = new("owl:Class", name)
+                parts = [expression(x) for x in tree.get("and", tree.get("or"))]
+                e["owl:intersectionOf" if "and" in tree else "owl:unionOf"] = cells(parts)
+            elif "not" in tree:
+                e = new("owl:Class", name)
+                e["owl:complementOf"] = expression(tree["not"])
+            else:
+                kind = next(k for k in QUANTIFIERS if k in tree)
+                part = tree[kind]
+                to = part.get("to")
+
+                def filler():
+                    if to is None:
+                        return None
+                    # "Is this thing" points at the thing itself, not at the class of it alone.
+                    return ref(urn(known(to["thing"]))) if kind == "value" and "thing" in to else expression(to)
+                return restriction(kind, word(part.get("relation"))[0], name, part.get("n"), filler)
+            return ref(e["@id"])
+
+        def whole(write):
+            """All of an expression or none of it: what cannot be said takes its number back."""
+            nonlocal n
+            kept, at = len(made), n
+            try:
+                return write()
+            except Unwritten:
+                del made[kept:]
+                n = at
+                return None
+
+        e = items[cls]
+        if isinstance(meta.get("definition"), dict):
+            found = whole(lambda: expression(meta["definition"]))
+            if found:
+                e["@type"] = e["@type"] + [t for t in ["owl:Class"] if t not in e["@type"]]
+                add(e, "owl:equivalentClass", found)
+        for condition in meta.get("conditions") if isinstance(meta.get("conditions"), list) else []:
+            add(e, "rdfs:subClassOf", whole(lambda: expression(condition)) if isinstance(condition, dict) else None)
+        # The quantified relations by date; the "only" ones of one word are one restriction, to their union.
+        sentences = sorted((r for r in box.relations if quantifier(r) and uid(r["from"]) == cls),
+                           key=lambda r: (str(r.get("created") or ""), str(r["id"]).lower()))
+        done = set()
+        for r in sentences:
+            q, iri = quantifier(r), word_key(box, r)[1]
+            reading_ = reading(box, r, iri) or ""
+            if q["kind"] != "only":
+                to = uid(r["to"]) if r.get("to") else None
+                if to and to not in items:
+                    continue
+                found = restriction(q["kind"], iri, sentence(reading_, q["kind"], q.get("n"), title(to) if to else None),
+                                    q.get("n"), lambda: ref(urn(to)) if to else None)
+            elif iri in done:
+                continue
+            else:
+                done.add(iri)
+                ends = sorted({urn(x["to"]) for x in sentences if quantifier(x)["kind"] == "only" and word_key(box, x)[1] == iri
+                               and x.get("to") and uid(x["to"]) in items})
+                union = " or ".join(title(x.rsplit(":", 1)[-1]) or "" for x in ends)
+
+                def filler():
+                    if len(ends) < 2:
+                        return ref(ends[0]) if ends else None
+                    u = new("owl:Class", union)
+                    u["owl:unionOf"] = cells([ref(x) for x in ends])
+                    return ref(u["@id"])
+                found = restriction("only", iri, sentence(reading_, "only", None, f"({union})" if len(ends) > 1 else union or None), None, filler)
+            add(e, "rdfs:subClassOf", found)
+        out += made
+    if any(x["@type"] == "rdf:List" for x in out):
+        # Where every list ends: named here, or it would be taken for one of RDF's properties (TERM_KINDS). With its
+        # schema.org type too, as RO-Crate wants one on every entity that has an address.
+        out.append({"@id": RDF + "nil", "@type": ["rdf:List", "ItemList"], "name": "nil"})
+    if any(x.get(k) == ref(OWL + "Thing") for x in out for k in ("owl:someValuesFrom", "owl:allValuesFrom")):
+        # "Some anything": OWL's class of everything, described as RO-Crate asks of what the crate points to.
+        out.append({"@id": OWL + "Thing", "@type": ["rdfs:Class", "DefinedTerm"], "name": "Thing"})
+    return out
+
+
 def definitions():
     """The vocabulary's own terms, as RO-Crate asks for terms outside its context."""
     for term, meaning in OWN.items():
@@ -382,7 +585,8 @@ def graph(box):
     for r in box.relations:
         word, iri = word_key(box, r)
         source, target = uid(r["from"]), r.get("to")
-        if source in items and target:
+        # A sentence about every member is no fact about the class itself: its restriction says it (`expressions`).
+        if source in items and target and not quantifier(r):
             add(items[source], word, urn(target) if word == "@type" else ref(urn(target)))
         # Named by its sentence, "Apollo 11 shows Neil Armstrong", as RO-Crate wants every entity named.
         e = {"@id": urn(r["id"]), "@type": ["rdf:Statement", "Statement"],
@@ -415,6 +619,7 @@ def graph(box):
         files.append(e)
     add(root, "hasPart", one([ref(f["@id"]) for f in sorted(files, key=lambda f: f["@id"])]))
 
+    stated = expressions(box, items, title)
     for e in items.values():
         e["@type"] = one(e["@type"])
     descriptor = {"@id": "ro-crate-metadata.json", "@type": "CreativeWork",
@@ -425,7 +630,7 @@ def graph(box):
     # RO-Crate asks that the profile the root conforms to is described in the crate.
     profile = {"@id": PROFILE, "@type": ["CreativeWork", "Profile"], "name": "Souvenance Box", "version": PROFILE_VERSION}
     extras = [e for e in (identifier, licensed, contact, organisation) if e]
-    entities = [descriptor, root, profile] + extras + ([author] if author else []) + by_id(definitions()) + by_id(sets.values()) + by_id(words + inverses) + by_id(items.values()) + by_id(geos) + by_id(values) + by_id(relations) + lists + by_id(files) + made
+    entities = [descriptor, root, profile] + extras + ([author] if author else []) + by_id(definitions()) + by_id(sets.values()) + by_id(words + inverses) + by_id(items.values()) + by_id(stated) + by_id(geos) + by_id(values) + by_id(relations) + lists + by_id(files) + made
     return described(entities, root)
 
 

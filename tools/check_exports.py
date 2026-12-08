@@ -42,7 +42,9 @@ def jsonld_problems(path):
     for node in document["@graph"]:
         # A key the context does not define is dropped by expansion without a word.
         keys = [k for k in node if not k.startswith("@")]
-        kept = [k for k in expanded.get(urllib.parse.urljoin(options["base"], node["@id"]), {}) if not k.startswith("@")]
+        # A blank id (a part of a class expression) is no address: it stays as it is.
+        address = node["@id"] if node["@id"].startswith("_:") else urllib.parse.urljoin(options["base"], node["@id"])
+        kept = [k for k in expanded.get(address, {}) if not k.startswith("@")]
         if len(kept) != len(keys):
             problems.append(f'{node["@id"]}: {len(keys) - len(kept)} of its keys mean nothing to JSON-LD')
     print(json.dumps({"triples": triples, "problems": problems}))

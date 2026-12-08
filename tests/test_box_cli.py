@@ -303,6 +303,119 @@ class BoxCliTests(unittest.TestCase):
                 shutil.copytree(top, os.environ["KEEP_STACK_EXPORT"], dirs_exist_ok=True)
                 shutil.copy(os.path.join(folder, "with-stack.json"), os.environ["KEEP_STACK_EXPORT"] + ".json")
 
+    def sentences_box(self):
+        """A small Pizza with every kind of sentence: quantified relations, a definition, conditions."""
+        top = os.path.join(self.tmp, "Pizza")
+        os.makedirs(top)
+        names = ["Pizza", "Topping", "Meat", "Fish", "Mozzarella", "Tomato", "Margherita", "Vegetarian", "Base", "Italy", "Cheap"]
+        ids = {name: f"00000000-0000-0000-0000-0000000000{n:02X}".upper() for n, name in enumerate(names, 1)}
+        definitions = {
+            "Vegetarian": {"definition": {"and": [{"class": ids["Pizza"]},
+                                                  {"not": {"some": {"relation": "AA", "to": {"class": ids["Meat"]}}}},
+                                                  {"not": {"some": {"relation": "AA", "to": {"class": ids["Fish"]}}}}]}},
+            # What a property holds is not said yet: the whole definition stays out, the condition beside it goes in.
+            "Cheap": {"definition": {"and": [{"class": ids["Pizza"]}, {"property": {"name": "Price", "op": "less", "value": 10}}]},
+                      "conditions": [{"oneOf": [ids["Italy"]]}, {"some": {"relation": "no such word"}},
+                                     {"some": {"relation": "AB"}},
+                                     {"atMost": {"relation": "inverse:AA", "n": 2, "to": {"or": [{"class": ids["Pizza"]}, {"thing": ids["Italy"]}]}}}]},
+            "Mozzarella": {"conditions": [{"value": {"relation": "type:at_place", "to": {"thing": ids["Italy"]}}}]},
+        }
+        for name in names:
+            with open(os.path.join(top, name + ".md"), "w", encoding="utf-8") as f:
+                f.write(name)
+            with open(os.path.join(top, name + ".md.meta.json"), "w", encoding="utf-8") as f:
+                json.dump({"id": ids[name], "type": "place" if name == "Italy" else "class", "title": name, **definitions.get(name, {})}, f)
+        with open(os.path.join(top, "memory.json"), "w", encoding="utf-8") as f:
+            json.dump({"id": "00000000-0000-0000-0000-0000000000B0", "name": "Pizza", "exportedAt": "2026-12-08T12:00:00Z", "madeBy": "Anna",
+                       "license": "https://creativecommons.org/licenses/by/4.0/"}, f)
+        with open(os.path.join(top, "relation-labels.json"), "w", encoding="utf-8") as f:
+            json.dump([{"id": "AA", "label": "has topping", "inverse": "is topping of"}, {"id": "AB", "label": "has base"},
+                       {"id": "AC", "label": "Price", "value": "number"}], f)
+        relations = [("r1", "Margherita", "Pizza", {"type": "subclass_of"}),
+                     ("r2", "Margherita", "Tomato", {"relation": "AA", "quantifier": {"kind": "only"}, "created": "2026-12-02T00:00:00Z"}),
+                     ("r3", "Margherita", "Mozzarella", {"relation": "AA", "quantifier": {"kind": "only"}, "created": "2026-12-03T00:00:00Z"}),
+                     ("r4", "Margherita", "Mozzarella", {"relation": "AA", "quantifier": {"kind": "some"}, "created": "2026-12-01T00:00:00Z"}),
+                     ("r5", "Pizza", "Base", {"relation": "AB", "quantifier": {"kind": "exactly", "n": 1}}),
+                     ("r6", "Pizza", None, {"relation": "AA", "quantifier": {"kind": "atLeast", "n": 1}}),
+                     ("r7", "Mozzarella", "Italy", {"type": "at_place"})]
+        with open(os.path.join(top, "relations.jsonl"), "w", encoding="utf-8") as f:
+            for i, source, target, more in relations:
+                line = {"id": i, "from": ids[source], "type": "related", **more}
+                if target:
+                    line["to"] = ids[target]
+                f.write(json.dumps(line) + "\n")
+        return top, ids
+
+    def test_class_expressions_travel_in_the_crate(self):
+        """A definition, a condition and a quantified relation are the OWL class expressions of the app's OWL export
+        (Bas, 2026-12-08): flat entities with blank ids numbered a class, lists as RDF's cells, counts with their type."""
+        top, ids = self.sentences_box()
+        box = Box(top)
+        graph = {e["@id"]: e for e in jsonld.graph(box)}
+        urn, blank = (lambda name: jsonld.urn(ids[name])), (lambda name, n: {"@id": f"_:{ids[name].lower()}-{n}"})
+        word, nil = {"@id": "urn:uuid:aa"}, {"@id": jsonld.RDF + "nil"}
+
+        # The sentences by date; a sentence is no plain triple, the kind of class it is stays one.
+        margherita = graph[urn("Margherita")]
+        self.assertEqual(margherita["rdfs:subClassOf"], [{"@id": urn("Pizza")}, blank("Margherita", 1), blank("Margherita", 2)])
+        self.assertNotIn("uuid:aa", margherita)
+        self.assertEqual(graph["_:" + ids["Margherita"].lower() + "-1"],
+                         {"@id": blank("Margherita", 1)["@id"], "@type": "owl:Restriction", "name": "has topping some Mozzarella",
+                          "owl:onProperty": word, "owl:someValuesFrom": {"@id": urn("Mozzarella")}})
+        # "Only" of one word is one restriction to the union, the ends in the order of their ids.
+        only = graph[blank("Margherita", 2)["@id"]]
+        self.assertEqual((only["name"], only["owl:allValuesFrom"]), ("has topping only (Mozzarella or Tomato)", blank("Margherita", 3)))
+        self.assertEqual(graph[blank("Margherita", 3)["@id"]]["owl:unionOf"], blank("Margherita", 4))
+        self.assertEqual(graph[blank("Margherita", 4)["@id"]], {"@id": blank("Margherita", 4)["@id"], "@type": "rdf:List", "name": "Part 1 of 2",
+                                                               "rdf:first": {"@id": urn("Mozzarella")}, "rdf:rest": blank("Margherita", 5)})
+        self.assertEqual(graph[blank("Margherita", 5)["@id"]]["rdf:rest"], nil)
+        self.assertEqual(graph[nil["@id"]]["@type"], ["rdf:List", "ItemList"])
+        # The relation's own node stays as it was.
+        self.assertEqual(graph["urn:uuid:r2"]["to"], {"@id": urn("Tomato")})
+
+        # Counts: with an other end qualified, without one plain; the number with its type.
+        one = {"@value": "1", "@type": "http://www.w3.org/2001/XMLSchema#nonNegativeInteger"}
+        pizza = [graph[r["@id"]] for r in graph[urn("Pizza")]["rdfs:subClassOf"]]
+        self.assertEqual([p["name"] for p in pizza], ["has base exactly 1 Base", "has topping at least 1 anything"])
+        self.assertEqual((pizza[0]["owl:qualifiedCardinality"], pizza[0]["owl:onClass"]), (one, {"@id": urn("Base")}))
+        self.assertEqual(pizza[1]["owl:minCardinality"], one)
+        self.assertNotIn("owl:onClass", pizza[1])
+
+        # A definition: the class is an owl:Class too, equivalent to the expression.
+        vegetarian = graph[urn("Vegetarian")]
+        self.assertEqual(vegetarian["@type"], ["DefinedTerm", "rdfs:Class", "owl:Class"])
+        both = graph[vegetarian["owl:equivalentClass"]["@id"]]
+        self.assertEqual(both["name"], "Pizza and not (has topping some Meat) and not (has topping some Fish)")
+        self.assertEqual(both["@type"], "owl:Class")
+        cell = graph[both["owl:intersectionOf"]["@id"]]
+        self.assertEqual(cell["rdf:first"], {"@id": urn("Pizza")})
+        no_meat = graph[graph[cell["rdf:rest"]["@id"]]["rdf:first"]["@id"]]
+        self.assertEqual(graph[no_meat["owl:complementOf"]["@id"]]["owl:someValuesFrom"], {"@id": urn("Meat")})
+
+        # What cannot be said whole stays out whole, and takes no number; the conditions beside it are numbered from 1.
+        cheap = graph[urn("Cheap")]
+        self.assertNotIn("owl:equivalentClass", cheap)
+        self.assertEqual(cheap["@type"], ["DefinedTerm", "rdfs:Class"])
+        self.assertEqual(cheap["rdfs:subClassOf"], [blank("Cheap", 1), blank("Cheap", 3), blank("Cheap", 4)])
+        self.assertEqual(graph[blank("Cheap", 3)["@id"]]["owl:someValuesFrom"], {"@id": jsonld.OWL + "Thing"}, "some anything")
+        self.assertEqual(graph[jsonld.OWL + "Thing"]["name"], "Thing")
+        self.assertEqual(graph[blank("Cheap", 1)["@id"]]["name"], "one of Italy")
+        backwards = graph[blank("Cheap", 4)["@id"]]
+        self.assertEqual(backwards["owl:onProperty"], {"@id": "urn:souvenance:inverse:aa"})
+        self.assertEqual(backwards["name"], "is topping of at most 2 (Pizza or Italy)")
+        self.assertEqual(backwards["owl:maxQualifiedCardinality"]["@value"], "2")
+        # "Is this thing" points at the thing; a built-in word by its own address.
+        italian = graph[graph[urn("Mozzarella")]["rdfs:subClassOf"]["@id"]]
+        self.assertEqual((italian["owl:onProperty"], italian["owl:hasValue"]), ({"@id": jsonld.NS + "atPlace"}, {"@id": urn("Italy")}))
+        self.assertEqual(graph[urn("Mozzarella")]["atPlace"], {"@id": urn("Italy")}, "a plain relation is a plain triple as before")
+
+        # Every part is pointed to: the root mentions none of them.
+        mentioned = [m["@id"] for m in graph["./"].get("mentions", [])]
+        self.assertFalse([m for m in mentioned if m.startswith("_:")])
+        self.assertEqual(jsonld.export(box), jsonld.export(Box(top)), "the same Box, the same bytes")
+        if os.environ.get("KEEP_SENTENCES_BOX"):
+            shutil.copytree(top, os.environ["KEEP_SENTENCES_BOX"], dirs_exist_ok=True)
+
     def test_exports_are_as_expected(self):
         """UPDATE_FIXTURES=1 rewrites ../box-fixtures/expected/<name>.ro-crate-metadata.json and .ro-crate-preview.html."""
         for path in APP_MADE:
