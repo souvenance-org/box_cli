@@ -1,6 +1,7 @@
 # Souvenance vocabulary
 
-First draft, 2026-11-25. Not published yet.
+First draft, 2026-11-25. Published: the namespace is registered at w3id.org and live since 2026-12-01
+(`box-cli-plan.md`, D6); its pages are on sunshine-it.eu/souvenance/ns/.
 
 This is the list of terms the Souvenance Box format adds to existing vocabularies when a Box is exported as
 linked data (JSON-LD inside an RO-Crate). It holds only the fixed words of the format. The classes, relation
@@ -146,6 +147,7 @@ else points to: RO-Crate 1.3 at RECOMMENDED (`Design/Interop.md` I1).
    `tools/w3id_pages.py` writes it, with `vocabulary.jsonld`, into `../Website/souvenance/ns/`, and the profile into
    `../Website/souvenance/profile/1.0/`.
 3. Claim `https://w3id.org/souvenance/` with a pull request to `perma-id/w3id.org` that redirects to that page.
+   *Done:* perma-id/w3id.org#7326, merged, live on 2026-12-01.
 4. Generate the machine-readable definitions (`rdfs:Class` and `rdf:Property` entries with `name`,
    `description`, `rdfs:label`, `rdfs:comment`) from this list, so the exporters can include them in each Box
    as RO-Crate recommends.

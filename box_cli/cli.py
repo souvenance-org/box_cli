@@ -9,7 +9,7 @@ import textwrap
 import time
 import zipfile
 
-from . import cypher, diff, html, jsonld, sqlite, validate
+from . import cypher, diff, html, jsonld, mcp, sqlite, validate
 from .box import EXPORT, Box, BoxError, entry_name, limits, types, uid
 
 IMAGES = (".jpg", ".jpeg", ".png", ".heic", ".gif", ".webp")
@@ -307,6 +307,11 @@ def viewer(args):
     return 0
 
 
+def serve(args):
+    """An MCP server over the Boxes at a path, until standard input ends."""
+    return mcp.serve(args.boxes)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="box-cli", description="Read, check and export a Souvenance Box (.mem or folder).")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -346,6 +351,10 @@ def main(argv=None):
     p = commands.add_parser("ro-crate", help="zip a Box as an RO-Crate for an archive (Zenodo): the crate at the "
                                              "zip's root, with a fresh export")
     p.add_argument("box"), p.add_argument("-o", "--out", metavar="OUT.zip"), p.set_defaults(run=crate)
+    p = commands.add_parser("mcp", help="an MCP server on standard input and output over a .mem, a Box folder or a "
+                                        "folder of them: Claude looks up in the Boxes (members, ranking, value, "
+                                        "related, search, model)")
+    p.add_argument("boxes", metavar="boxes-dir"), p.set_defaults(run=serve)
     args = parser.parse_args(argv)
     try:
         return args.run(args)

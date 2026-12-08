@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```
-python3 -m box_cli info|ls|show|validate|export|unpack|pack …   # run without installing
+python3 -m box_cli info|ls|show|validate|export|unpack|pack|mcp …   # run without installing
 python3 -m unittest discover tests                 # all tests (runs the Node tests too, when node is there)
 node --test tests/                                 # the viewer's Box model alone
 python3 -m unittest tests.test_box_cli.BoxCliTests.test_exit_codes   # one test
@@ -42,7 +42,7 @@ The tests need two sibling repositories cloned next to this one: `../box-maker` 
 
 The package is flat (the multi-package layout in plan §5.2 was not adopted):
 
-- `box.py` — `Box` reads a `.mem` or folder; **the only module that touches files**, and it never writes.
+- `box.py` — `Box` reads a `.mem` or folder (`boxes(path)` finds those in a folder); **the only module that touches files**, and it never writes.
   Everything is kept as the raw JSON it came from so unknown fields survive. Reading is tolerant: problems
   met while loading become `box.findings` rather than exceptions; only an unreadable Box raises `BoxError`.
   Ids are normalised with `uid()` (upper case). It also derives the class graph (`is_a`, `kind_of`,
@@ -55,6 +55,10 @@ The package is flat (the multi-package layout in plan §5.2 was not adopted):
   port must give the same bytes, `box-fixtures/expected/<name>.cypher`). The app (Souvenance) implements the same export; the two must agree
   after JSON parsing (D12). `html.py` contains its own small Markdown/RTF renderers that must emit only safe
   HTML (`test_a_hostile_box_renders_as_text`).
+- `ask.py` / `mcp.py` — `box-cli mcp <boxes-dir>`: `ask.Desk` is the app's Ask look-ups (`AskDesk` in Souvenance
+  `App/Ask/AskTools.swift`: members, ranking, value, related) plus search (`Node.matches`) and the model, pure, each
+  returning `(fact, hint)`; `mcp.Server` serves them as MCP tools over stdio, hand-written JSON-RPC. Standard output
+  carries the protocol only: never print there. A tool's schema must name exactly its look-up's arguments (a test checks).
 - `cli.py` — argparse, one function per command. Exit codes: 0 fine, 1 findings (or a difference, or no path),
   2 usage, 3 Box unreadable. Plain output goes through `fit()` to stay within 80 columns; `--json` output is never
   shortened, and every field of it must be explained in `json.md` (a test checks).

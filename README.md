@@ -13,6 +13,7 @@ A command-line tool for Souvenance Boxes (`.mem`). Python 3.9+, standard library
     box-cli pack <folder> [-o OUT.mem] [--no-export]   zip a Box folder, with a fresh export inside
     box-cli ro-crate <box> [-o OUT.zip]   zip a Box as an RO-Crate for an archive: the crate at the zip's root
     box-cli viewer <dir>               write the standalone Box viewer (index.html) into dir
+    box-cli mcp <boxes-dir>            an MCP server over a .mem, a Box folder or a folder of them
 
 A Box is a `.mem` file or an unpacked Box folder. Add `--json` to `info`, `ls`, `show`, `validate`, `path` and `diff`
 for machine output; `json.md` describes it. Plain output fits 80 columns.
@@ -22,6 +23,14 @@ as Records, Connect (graph and List) and Data, each with filter, group, show and
 double-click on `index.html` in an unpacked Box is enough. A Box with an `index.html` of its own keeps it, and gets no
 viewer. `box-cli viewer` writes the same viewer as a page of its own that
 opens any `.mem` dropped on it, or `?box=<url of a .mem>` on a website.
+
+To ask Claude about your Boxes: `box-cli mcp <boxes-dir>` is an MCP server on standard input and output. Claude
+looks up in the Boxes with six tools, each by the Box's own names: `model` (its kinds of things, properties and
+relation words), `members` (the things of a kind, optionally those whose property meets a condition), `ranking` (a
+kind by a number or date property), `value` (a thing's property), `related` (what a thing is related to by a word,
+from either end) and `search`. It only reads. In Claude Code: `claude mcp add boxes -- box-cli mcp ~/Boxes`; in
+Claude Desktop's `claude_desktop_config.json`:
+`{"mcpServers": {"boxes": {"command": "box-cli", "args": ["mcp", "/Users/you/Boxes"]}}}`.
 
 To keep a Box in git: `box-cli unpack`, edit or review, `box-cli pack`; `box-cli diff old.mem new.mem` lists what changed.
 

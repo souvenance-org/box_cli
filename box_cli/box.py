@@ -49,6 +49,22 @@ def entry_name(info):
     return info.filename
 
 
+def boxes(path):
+    """The Boxes at a path: the .mem or the Box folder itself, else the .mem files and Box folders in that folder, by
+    name. Not the app's own boxes folder (Format.md §2), whose relations are in its logs."""
+    if os.path.isfile(path) or os.path.isfile(os.path.join(path, "memory.json")):
+        return [path]
+    if not os.path.isdir(path):
+        raise BoxError(f"{path}: not a .mem, a Box folder or a folder of them")
+    inside = [os.path.join(path, n) for n in sorted(os.listdir(path)) if not n.startswith(".")]
+    return [p for p in inside if (p.lower().endswith(".mem") and os.path.isfile(p)) or os.path.isfile(os.path.join(p, "memory.json"))]
+
+
+def stamp(path):
+    """What changes when a .mem is written again; None for a folder, which is read anew."""
+    return (os.path.getmtime(path), os.path.getsize(path)) if os.path.isfile(path) else None
+
+
 def place(meta):
     """An item's place as {lat, lng, radiusM}, from either shape (Format.md §4): a GeoJSON Feature, a Point with its
     longitude first and the reach as the property radius; or the shape before it, which is this one."""
@@ -129,6 +145,10 @@ class Box:
         if self._zip and not self.prefix:
             self.root_name = os.path.splitext(self.root_name)[0]
         self._load()
+
+    def close(self):
+        if self._zip:
+            self._zip.close()
 
     def read(self, name):
         if self._zip:

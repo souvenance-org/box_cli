@@ -99,6 +99,16 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
   (comma, semicolon or tab) is what its first ten lines have most of, as the app chooses.
 - A failed `export --in-place` leaves the Box as it was and no `.partial`, as `pack` does. The w3id pages and the
   preview meet WCAG 2.2 AA for contrast and focus.
+- The MCP server (Bas, 2026-12-07; not in §1's scope, nor in the app's `Design/Interop.md`): `box-cli mcp <boxes-dir>`
+  serves a `.mem`, a Box folder or a folder of them to Claude Desktop or Claude Code on standard input and output
+  (`box_cli/mcp.py`: JSON-RPC a line, protocol versions 2024-11-05 to 2025-11-25, tools only, standard library only).
+  Its tools are Ask's look-ups in the app (`AskDesk` in `App/Ask/AskTools.swift`, Souvenance `Design/Intelligence.md`
+  §2), ported in `box_cli/ask.py`: `members`, `ranking`, `value` and `related`, plus `search` (`Node.matches`,
+  `Format.md` §7) and `model` (kinds, properties, relation words). Each takes the Box's own names and answers a
+  sentence, or a hint when a name is not the Box's. It only reads, and reads a Box again when its file changed. Where
+  it departs from the app is listed at the top of `ask.py`. It does not read the app's own boxes folder (`Format.md`
+  §2: relations in `.boxes/` logs), only packages and unpacked Box folders. Checked against the app's Apollo example:
+  the answers `AskToolsTests` expects (6 missions landed, 24 astronauts, Apollo 17 the most samples).
 
 ## 0. How to use this plan
 
