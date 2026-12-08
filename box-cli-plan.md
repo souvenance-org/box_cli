@@ -99,10 +99,17 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
   conditions, the sentences by date and id; a part before its parts, a list's cells after them. A list is RDF's own
   (`rdf:first`, `rdf:rest`, ending in `rdf:nil`). A part is named by its sentence in plain words ("has topping only
   (Mozzarella or Tomato)"), a cell by its place ("Part 1 of 2"), as the validator wants a name on each. The "only"
-  relations of one class and word are one restriction, to their union. This is an exception to D3: a quantified
-  relation writes no plain triple (read as RDF it would say the class itself has a topping); its relation node stays
-  as it was. Optional content of profile 1.0: a reader may skip it. An expression that cannot be said whole is left
-  out whole (6.4). The context is unchanged (`owl` was in it, `rdf` and `rdfs` are RO-Crate's). Checked: the test's
+  relations of one class and word are one restriction, to their union. D3 holds without exception: a quantified
+  relation keeps its plain triple (read as RDF it says the class itself has a topping, the price of every relation
+  being found the same way), and its relation node says how it holds, by the own terms `quantifier` and
+  `quantifierCount`. What a property holds is an `owl:Restriction` on the property's row: `owl:hasValue` for "is",
+  else `owl:someValuesFrom` an `rdfs:Datatype` with `owl:onDatatype` and a list of facets in `owl:withRestrictions`
+  (`xsd:maxExclusive`, `xsd:minExclusive`, `xsd:minInclusive` with `xsd:maxInclusive`, `xsd:pattern` for
+  "contains"); a value has the type of the property's kind when it reads as one, else it is plain text. The things a
+  definition makes members, the Box not saying so, have the class in `@type` (`classify.py`, a port of the app's
+  `Classifier`: structural, no reasoner). Optional content of profile 1.0: a reader may skip it. An expression that
+  cannot be said whole is left out whole (6.4). The context gained `xsd` (`owl` was in it, `rdf` and `rdfs` are
+  RO-Crate's). Checked: the test's
   Pizza passes `tools/check_exports.py` at RECOMMENDED but for what its data lacks, and the gallery's Pizza as the
   app wrote it has the same 188 restrictions in its crate as in its OWL export (read with rdflib).
 - `export --stdout cypher` gives the Box as Cypher for Neo4j (one statement a line, `MERGE` throughout; a time
@@ -153,7 +160,7 @@ SQLite export, Windows packaging, editing a Box from the terminal.
 |---|---|---|
 | D1 | The export is an RO-Crate: `ro-crate-metadata.json` plus `ro-crate-preview.html`, in the Box folder next to `memory.json`. | Decided |
 | D2 | The reader unzips the `.mem` to view the HTML. No single-file or hosted variant. | Decided |
-| D3 | Every relation is exported twice: as a plain triple, and as a `Relation` node with id, date, note and properties. A relation with a quantifier has a restriction in place of the plain triple (2026-12-08). | Decided |
+| D3 | Every relation is exported twice: as a plain triple, and as a `Relation` node with id, date, note and properties. A relation with a quantifier has both too, and a restriction on its class beside them (2026-12-08). | Decided |
 | D4 | Souvenance regenerates both files itself on export. The CLI is the second implementation. | Decided |
 | D5 | The CLI exports any Box, including Boxes made in the app. | Decided |
 | D6 | The format's own terms live under one namespace, `https://w3id.org/souvenance/ns#`. | Decided; registered in [perma-id/w3id.org#7326](https://github.com/perma-id/w3id.org/pull/7326), live on 2026-12-01 |
@@ -588,10 +595,9 @@ definitions, the license, the profile, the author and the provenance came since.
 - Sidecar fields `circle`, `actions` and `stars`.
 - The `emoji`, `label` and `inverse` copied onto each relation, when the word's row has them.
 - The fields of a `.vcf` beyond the title, and of an `.ics` beyond start and end.
-- Of class expressions (since 2026-12-08): what a property holds ("Price less than 10": it needs `xsd` in the
-  context), a word that is no row of the Box, and a class or thing that is no item of it. The whole definition or
-  condition such a part stands in stays out; the sidecar has it. The members the app works out for a defined class do
-  not travel as members.
+- Of class expressions (since 2026-12-08): a word or a property that is no row of the Box (the sidecar's own fields,
+  `item:title` and the like, among them), and a class or thing that is no item of it. The whole definition or
+  condition such a part stands in stays out; the sidecar has it.
 - Anything in a Box the tool does not know. It stays in the Box files and is not lost, only not exported.
 
 ### 6.5 The content digest

@@ -48,6 +48,8 @@ RO-Crate asks of ad-hoc terms. The context maps `owl` to `http://www.w3.org/2002
 | `word` | `rdf:predicate` | The relation word: a relation word of this Box, or one of the built-in words in section 3. |
 | `to` | `rdf:object` | The item the relation points to. |
 | `edgeType` | own term, text | The relation's type or types exactly as the Box stores them, such as `related` or `at_place`. Kept so nothing is lost when a newer app writes a type this vocabulary does not know. |
+| `quantifier` | own term, text | How the relation holds for every member of its from class, exactly as the Box stores it: `some`, `only`, `value`, `atLeast`, `atMost` or `exactly`. A relation with one is a sentence about a class ("every Margherita has some Mozzarella as topping"), and the class also says it as an OWL restriction. |
+| `quantifierCount` | own term, whole number | The number of an atLeast, atMost or exactly quantifier. |
 
 `from`, `word` and `to` are friendly names for the three standard RDF reification terms, so tools that know
 `rdf:Statement` understand a relation without knowing Souvenance.

@@ -307,37 +307,49 @@ class BoxCliTests(unittest.TestCase):
         """A small Pizza with every kind of sentence: quantified relations, a definition, conditions."""
         top = os.path.join(self.tmp, "Pizza")
         os.makedirs(top)
-        names = ["Pizza", "Topping", "Meat", "Fish", "Mozzarella", "Tomato", "Margherita", "Vegetarian", "Base", "Italy", "Cheap"]
+        names = ["Pizza", "Topping", "Meat", "Fish", "Mozzarella", "Tomato", "Margherita", "Vegetarian", "Base", "Italy", "Cheap",
+                 "My margherita", "Mozzarella slice", "Tomato slice", "Hawaii", "Ham slice"]
+        things = {"Italy": "place", "My margherita": "note", "Mozzarella slice": "note", "Tomato slice": "note", "Hawaii": "note", "Ham slice": "note"}
+        values = {"My margherita": {"Price": 8, "Label": "Fresh (a.b)"}, "Hawaii": {"Price": 12}}
         ids = {name: f"00000000-0000-0000-0000-0000000000{n:02X}".upper() for n, name in enumerate(names, 1)}
         definitions = {
             "Vegetarian": {"definition": {"and": [{"class": ids["Pizza"]},
                                                   {"not": {"some": {"relation": "AA", "to": {"class": ids["Meat"]}}}},
                                                   {"not": {"some": {"relation": "AA", "to": {"class": ids["Fish"]}}}}]}},
-            # What a property holds is not said yet: the whole definition stays out, the condition beside it goes in.
+            # What a property holds is a restriction on the property; a word that is no row cannot be said, and stays out.
             "Cheap": {"definition": {"and": [{"class": ids["Pizza"]}, {"property": {"name": "Price", "op": "less", "value": 10}}]},
                       "conditions": [{"oneOf": [ids["Italy"]]}, {"some": {"relation": "no such word"}},
                                      {"some": {"relation": "AB"}},
                                      {"atMost": {"relation": "inverse:AA", "n": 2, "to": {"or": [{"class": ids["Pizza"]}, {"thing": ids["Italy"]}]}}}]},
             "Mozzarella": {"conditions": [{"value": {"relation": "type:at_place", "to": {"thing": ids["Italy"]}}}]},
+            "Topping": {"conditions": [{"property": {"name": "Price", "op": "between", "value": 1, "to": 2.5}},
+                                       {"property": {"name": "Price", "op": "is", "value": 2}},
+                                       {"property": {"name": "Label", "op": "contains", "value": "a.b"}},
+                                       {"property": {"name": "No such property", "op": "is", "value": 1}}]},
         }
         for name in names:
             with open(os.path.join(top, name + ".md"), "w", encoding="utf-8") as f:
                 f.write(name)
             with open(os.path.join(top, name + ".md.meta.json"), "w", encoding="utf-8") as f:
-                json.dump({"id": ids[name], "type": "place" if name == "Italy" else "class", "title": name, **definitions.get(name, {})}, f)
+                json.dump({"id": ids[name], "type": things.get(name, "class"), "title": name, **definitions.get(name, {}),
+                           **({"properties": values[name]} if name in values else {})}, f)
         with open(os.path.join(top, "memory.json"), "w", encoding="utf-8") as f:
             json.dump({"id": "00000000-0000-0000-0000-0000000000B0", "name": "Pizza", "exportedAt": "2026-12-08T12:00:00Z", "madeBy": "Anna",
                        "license": "https://creativecommons.org/licenses/by/4.0/"}, f)
         with open(os.path.join(top, "relation-labels.json"), "w", encoding="utf-8") as f:
             json.dump([{"id": "AA", "label": "has topping", "inverse": "is topping of"}, {"id": "AB", "label": "has base"},
-                       {"id": "AC", "label": "Price", "value": "number"}], f)
+                       {"id": "AC", "label": "Price", "value": "number"}, {"id": "AD", "label": "Label", "value": "text"}], f)
         relations = [("r1", "Margherita", "Pizza", {"type": "subclass_of"}),
                      ("r2", "Margherita", "Tomato", {"relation": "AA", "quantifier": {"kind": "only"}, "created": "2026-12-02T00:00:00Z"}),
                      ("r3", "Margherita", "Mozzarella", {"relation": "AA", "quantifier": {"kind": "only"}, "created": "2026-12-03T00:00:00Z"}),
                      ("r4", "Margherita", "Mozzarella", {"relation": "AA", "quantifier": {"kind": "some"}, "created": "2026-12-01T00:00:00Z"}),
                      ("r5", "Pizza", "Base", {"relation": "AB", "quantifier": {"kind": "exactly", "n": 1}}),
                      ("r6", "Pizza", None, {"relation": "AA", "quantifier": {"kind": "atLeast", "n": 1}}),
-                     ("r7", "Mozzarella", "Italy", {"type": "at_place"})]
+                     ("r7", "Mozzarella", "Italy", {"type": "at_place"}),
+                     ("r8", "My margherita", "Margherita", {"type": "instance_of"}), ("r9", "Hawaii", "Pizza", {"type": "instance_of"}),
+                     ("r10", "Mozzarella slice", "Mozzarella", {"type": "instance_of"}), ("r11", "Tomato slice", "Tomato", {"type": "instance_of"}),
+                     ("r12", "Ham slice", "Meat", {"type": "instance_of"}), ("r13", "My margherita", "Mozzarella slice", {"relation": "AA"}),
+                     ("r14", "My margherita", "Tomato slice", {"relation": "AA"}), ("r15", "Hawaii", "Ham slice", {"relation": "AA"})]
         with open(os.path.join(top, "relations.jsonl"), "w", encoding="utf-8") as f:
             for i, source, target, more in relations:
                 line = {"id": i, "from": ids[source], "type": "related", **more}
@@ -348,33 +360,37 @@ class BoxCliTests(unittest.TestCase):
 
     def test_class_expressions_travel_in_the_crate(self):
         """A definition, a condition and a quantified relation are the OWL class expressions of the app's OWL export
-        (Bas, 2026-12-08): flat entities with blank ids numbered a class, lists as RDF's cells, counts with their type."""
+        (Bas, 2026-12-08): flat entities with blank ids numbered a class, lists as RDF's cells, counts and values with
+        their type. The relation stays a plain triple and its node says its quantifier; what a property holds is a
+        restriction on the property; and a thing a definition makes a member is one."""
         top, ids = self.sentences_box()
         box = Box(top)
         graph = {e["@id"]: e for e in jsonld.graph(box)}
         urn, blank = (lambda name: jsonld.urn(ids[name])), (lambda name, n: {"@id": f"_:{ids[name].lower()}-{n}"})
-        word, nil = {"@id": "urn:uuid:aa"}, {"@id": jsonld.RDF + "nil"}
+        part = lambda name, n: graph[blank(name, n)["@id"]]
+        word, nil, xsd = {"@id": "urn:uuid:aa"}, {"@id": jsonld.RDF + "nil"}, "http://www.w3.org/2001/XMLSchema#"
 
-        # The sentences by date; a sentence is no plain triple, the kind of class it is stays one.
+        # The sentences by date, beside the kind of class it is. The plain triple stays (D3), and the node says how it holds.
         margherita = graph[urn("Margherita")]
         self.assertEqual(margherita["rdfs:subClassOf"], [{"@id": urn("Pizza")}, blank("Margherita", 1), blank("Margherita", 2)])
-        self.assertNotIn("uuid:aa", margherita)
-        self.assertEqual(graph["_:" + ids["Margherita"].lower() + "-1"],
-                         {"@id": blank("Margherita", 1)["@id"], "@type": "owl:Restriction", "name": "has topping some Mozzarella",
-                          "owl:onProperty": word, "owl:someValuesFrom": {"@id": urn("Mozzarella")}})
+        self.assertEqual(margherita["uuid:aa"], [{"@id": urn("Tomato")}, {"@id": urn("Mozzarella")}])
+        self.assertEqual(part("Margherita", 1), {"@id": blank("Margherita", 1)["@id"], "@type": "owl:Restriction", "name": "has topping some Mozzarella",
+                                                 "owl:onProperty": word, "owl:someValuesFrom": {"@id": urn("Mozzarella")}})
+        self.assertEqual((graph["urn:uuid:r2"]["to"], graph["urn:uuid:r2"]["quantifier"]), ({"@id": urn("Tomato")}, "only"))
+        self.assertNotIn("quantifierCount", graph["urn:uuid:r2"])
+        self.assertEqual((graph["urn:uuid:r5"]["quantifier"], graph["urn:uuid:r5"]["quantifierCount"]), ("exactly", 1))
+        self.assertNotIn("quantifier", graph["urn:uuid:r7"], "a plain relation has none")
         # "Only" of one word is one restriction to the union, the ends in the order of their ids.
-        only = graph[blank("Margherita", 2)["@id"]]
+        only = part("Margherita", 2)
         self.assertEqual((only["name"], only["owl:allValuesFrom"]), ("has topping only (Mozzarella or Tomato)", blank("Margherita", 3)))
-        self.assertEqual(graph[blank("Margherita", 3)["@id"]]["owl:unionOf"], blank("Margherita", 4))
-        self.assertEqual(graph[blank("Margherita", 4)["@id"]], {"@id": blank("Margherita", 4)["@id"], "@type": "rdf:List", "name": "Part 1 of 2",
-                                                               "rdf:first": {"@id": urn("Mozzarella")}, "rdf:rest": blank("Margherita", 5)})
-        self.assertEqual(graph[blank("Margherita", 5)["@id"]]["rdf:rest"], nil)
+        self.assertEqual(part("Margherita", 3)["owl:unionOf"], blank("Margherita", 4))
+        self.assertEqual(part("Margherita", 4), {"@id": blank("Margherita", 4)["@id"], "@type": "rdf:List", "name": "Part 1 of 2",
+                                                 "rdf:first": {"@id": urn("Mozzarella")}, "rdf:rest": blank("Margherita", 5)})
+        self.assertEqual(part("Margherita", 5)["rdf:rest"], nil)
         self.assertEqual(graph[nil["@id"]]["@type"], ["rdf:List", "ItemList"])
-        # The relation's own node stays as it was.
-        self.assertEqual(graph["urn:uuid:r2"]["to"], {"@id": urn("Tomato")})
 
         # Counts: with an other end qualified, without one plain; the number with its type.
-        one = {"@value": "1", "@type": "http://www.w3.org/2001/XMLSchema#nonNegativeInteger"}
+        one = {"@value": "1", "@type": xsd + "nonNegativeInteger"}
         pizza = [graph[r["@id"]] for r in graph[urn("Pizza")]["rdfs:subClassOf"]]
         self.assertEqual([p["name"] for p in pizza], ["has base exactly 1 Base", "has topping at least 1 anything"])
         self.assertEqual((pizza[0]["owl:qualifiedCardinality"], pizza[0]["owl:onClass"]), (one, {"@id": urn("Base")}))
@@ -392,22 +408,42 @@ class BoxCliTests(unittest.TestCase):
         no_meat = graph[graph[cell["rdf:rest"]["@id"]]["rdf:first"]["@id"]]
         self.assertEqual(graph[no_meat["owl:complementOf"]["@id"]]["owl:someValuesFrom"], {"@id": urn("Meat")})
 
-        # What cannot be said whole stays out whole, and takes no number; the conditions beside it are numbered from 1.
+        # What a property holds: a restriction on the property, to a range of its datatype by XML Schema's facets.
         cheap = graph[urn("Cheap")]
-        self.assertNotIn("owl:equivalentClass", cheap)
-        self.assertEqual(cheap["@type"], ["DefinedTerm", "rdfs:Class"])
-        self.assertEqual(cheap["rdfs:subClassOf"], [blank("Cheap", 1), blank("Cheap", 3), blank("Cheap", 4)])
-        self.assertEqual(graph[blank("Cheap", 3)["@id"]]["owl:someValuesFrom"], {"@id": jsonld.OWL + "Thing"}, "some anything")
+        self.assertEqual((cheap["@type"], cheap["owl:equivalentClass"]), (["DefinedTerm", "rdfs:Class", "owl:Class"], blank("Cheap", 1)))
+        self.assertEqual(part("Cheap", 1)["name"], "Pizza and (Price less than 10)")
+        self.assertEqual(part("Cheap", 2), {"@id": blank("Cheap", 2)["@id"], "@type": "owl:Restriction", "name": "Price less than 10",
+                                            "owl:onProperty": {"@id": "urn:uuid:ac"}, "owl:someValuesFrom": blank("Cheap", 3)})
+        self.assertEqual(part("Cheap", 3), {"@id": blank("Cheap", 3)["@id"], "@type": "rdfs:Datatype", "name": "less than 10",
+                                            "owl:onDatatype": {"@id": xsd + "decimal"}, "owl:withRestrictions": blank("Cheap", 5)})
+        self.assertEqual(part("Cheap", 4)["xsd:maxExclusive"], {"@value": "10", "@type": xsd + "decimal"})
+        self.assertEqual(part("Cheap", 5)["rdf:first"], blank("Cheap", 4))
+        topping = [graph[r["@id"]] for r in graph[urn("Topping")]["rdfs:subClassOf"]]
+        self.assertEqual([t["name"] for t in topping], ["Price between 1 and 2.5", "Price is 2", "Label contains a.b"],
+                         "a property that is no row of the Box is not said")
+        self.assertEqual((part("Topping", 3)["xsd:minInclusive"]["@value"], part("Topping", 4)["xsd:maxInclusive"]["@value"]), ("1", "2.5"))
+        self.assertEqual(topping[1]["owl:hasValue"], {"@value": "2", "@type": xsd + "decimal"})
+        self.assertEqual((part("Topping", 9)["owl:onDatatype"], part("Topping", 10)["xsd:pattern"]), ({"@id": xsd + "string"}, ".*a\\.b.*"))
+        self.assertEqual(jsonld.CONTEXT["xsd"], xsd)
+
+        # What cannot be said whole stays out whole, and takes no number: the word that is no row.
+        self.assertEqual(cheap["rdfs:subClassOf"], [blank("Cheap", 8), blank("Cheap", 10), blank("Cheap", 11)])
+        self.assertEqual(part("Cheap", 8)["name"], "one of Italy")
+        self.assertEqual(part("Cheap", 10)["owl:someValuesFrom"], {"@id": jsonld.OWL + "Thing"}, "some anything")
         self.assertEqual(graph[jsonld.OWL + "Thing"]["name"], "Thing")
-        self.assertEqual(graph[blank("Cheap", 1)["@id"]]["name"], "one of Italy")
-        backwards = graph[blank("Cheap", 4)["@id"]]
+        backwards = part("Cheap", 11)
         self.assertEqual(backwards["owl:onProperty"], {"@id": "urn:souvenance:inverse:aa"})
         self.assertEqual(backwards["name"], "is topping of at most 2 (Pizza or Italy)")
         self.assertEqual(backwards["owl:maxQualifiedCardinality"]["@value"], "2")
         # "Is this thing" points at the thing; a built-in word by its own address.
         italian = graph[graph[urn("Mozzarella")]["rdfs:subClassOf"]["@id"]]
         self.assertEqual((italian["owl:onProperty"], italian["owl:hasValue"]), ({"@id": jsonld.NS + "atPlace"}, {"@id": urn("Italy")}))
-        self.assertEqual(graph[urn("Mozzarella")]["atPlace"], {"@id": urn("Italy")}, "a plain relation is a plain triple as before")
+        self.assertEqual(graph[urn("Mozzarella")]["atPlace"], {"@id": urn("Italy")})
+
+        # The members a definition works out are members: mozzarella and tomato are no meat, and 8 is less than 10.
+        self.assertEqual(graph[urn("My margherita")]["@type"], ["NoteDigitalDocument", urn("Margherita"), urn("Vegetarian"), urn("Cheap")])
+        self.assertEqual(graph[urn("Hawaii")]["@type"], ["NoteDigitalDocument", urn("Pizza")], "ham is meat, and 12 is not less than 10")
+        self.assertEqual(graph[urn("Italy")]["@type"], "Place", "what is in a list of things is not thereby of the class that lists it")
 
         # Every part is pointed to: the root mentions none of them.
         mentioned = [m["@id"] for m in graph["./"].get("mentions", [])]

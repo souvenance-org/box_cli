@@ -5,6 +5,7 @@
     "to": "http://www.w3.org/1999/02/22-rdf-syntax-ns#object",
     "uuid": "urn:uuid:",
     "owl": "http://www.w3.org/2002/07/owl#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
 
     "contentDigest": "https://w3id.org/souvenance/ns#contentDigest",
 
@@ -17,6 +18,9 @@
     "preset": "https://w3id.org/souvenance/ns#preset",
     "many": "https://w3id.org/souvenance/ns#many",
     "choices": "https://w3id.org/souvenance/ns#choices",
+
+    "quantifier": "https://w3id.org/souvenance/ns#quantifier",
+    "quantifierCount": "https://w3id.org/souvenance/ns#quantifierCount",
 
     "related": "https://w3id.org/souvenance/ns#related",
     "atPlace": "https://w3id.org/souvenance/ns#atPlace",

@@ -14,6 +14,7 @@ import re
 import unicodedata
 
 from .box import READS, plain, several, types, uid
+from .classify import holds, instant, number, order, text
 from .html import reading
 from .validate import fits
 
@@ -35,55 +36,6 @@ def natural(text):
 def whole(part, text):
     """Whether `part` stands in `text` as whole words."""
     return re.search(r"(?<![^\W_])" + re.escape(part) + r"(?![^\W_])", text) is not None
-
-
-def number(value):
-    """What a value is ordered by (PropertyValue.number): a number, or a string that is a decimal, a time of day (its
-    seconds) or a duration (its length)."""
-    value = several(value)[0] if value != [] else None
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, (int, float)):
-        return float(value)
-    if not isinstance(value, str) or not value or not (value[0].isdigit() or value[0] in "-P"):
-        return None
-    if fits(value, "decimal"):
-        return float(value)
-    if fits(value, "time"):
-        parts = [int(p) for p in value.split(":")]
-        return float(parts[0] * 3600 + parts[1] * 60 + (parts[2] if len(parts) > 2 else 0))
-    if fits(value, "duration"):
-        found = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?", value)
-        return sum(float(n or 0) * s for n, s in zip(found.groups(), (86400, 3600, 60, 1)))
-    return None
-
-
-def instant(value):
-    """A date written as a day or an instant in ISO 8601, as seconds since 1970; a day is its midnight in UTC."""
-    value = several(value)[0] if value != [] else None
-    if not isinstance(value, str) or len(value) < 10:
-        return None
-    try:
-        found = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return (found if found.tzinfo else found.replace(tzinfo=datetime.timezone.utc)).timestamp()
-
-
-def order(value):
-    found = number(value)
-    return instant(value) if found is None else found
-
-
-def text(value):
-    """A value as one string (PropertyValue.text)."""
-    if isinstance(value, list):
-        return "; ".join(text(v) for v in value)
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, float) and value.is_integer():
-        return str(int(value))
-    return str(value)
 
 
 def kind_of(value):
@@ -116,21 +68,6 @@ def comparisons(kind):
     if kind == "yes_no":
         return ["is"]
     return ["contains", "is"]
-
-
-def holds(comparison, value, asked):
-    """Whether a value meets a comparison (Comparison.holds); several values: any one of them."""
-    if isinstance(value, list):
-        return any(holds(comparison, v, asked) for v in value)
-    if comparison == "contains":
-        return text(asked).casefold() in text(value).casefold()
-    a, v = order(asked), order(value)
-    if comparison == "is":
-        return (type(asked) is type(value) and asked == value) or text(asked).casefold() == text(value).casefold() \
-            or (a is not None and a == v)
-    if a is None or v is None:
-        return False
-    return v < a if comparison == "less" else v > a
 
 
 def parse(written, kind):

@@ -3,7 +3,8 @@ import json
 import plistlib
 import re
 
-from . import __version__
+from . import __version__, classify
+from .classify import QUANTIFIERS, quantifier
 from .box import READS, STUBS, place as place_of, plain, reads, several, types, uid
 
 NS = "https://w3id.org/souvenance/ns#"
@@ -41,6 +42,8 @@ OWN = {
     "preset": "The value a new member starts with.",
     "many": "A member may have several values.",
     "choices": "The values a member may choose from, in the order offered.",
+    "quantifier": "How the relation holds for every member of its from class, exactly as the Box stores it",
+    "quantifierCount": "The number of an atLeast, atMost or exactly quantifier.",
     "related": "is related to",
     "atPlace": "is at (a place)",
     "atEvent": "is part of (an event)",
@@ -62,7 +65,7 @@ CHARACTERISTIC = {"symmetric": "owl:SymmetricProperty", "transitive": "owl:Trans
 VALUE_TYPE = {"text": "string", "integer": "integer", "number": "decimal", "yes_no": "boolean", "link": "anyURI", "choice": "string",
               "decimal": "decimal", "money": "decimal", "time": "time", "duration": "duration", "network": "string"}
 CONTEXT = {**{term: NS + term for term in OWN},
-           "from": RDF + "subject", "word": RDF + "predicate", "to": RDF + "object", "uuid": "urn:uuid:", "owl": OWL}
+           "from": RDF + "subject", "word": RDF + "predicate", "to": RDF + "object", "uuid": "urn:uuid:", "owl": OWL, "xsd": XSD}
 
 # sourceApp → the app's Wikidata item, so the name still says which app in decades. Only Apple's apps the value
 # can name; "Files" is left out, as the core also writes it for any file found without a sidecar (Indexer).
@@ -238,16 +241,33 @@ def value_type(box, row):
     return "date" if all(len(v) == 10 for v in values if isinstance(v, str)) else "dateTime"
 
 
-# A sentence's quantifier (Format.md §6) in the order a tree is read, and a count's OWL words: plain, with an other end,
-# and how it reads.
-QUANTIFIERS = ("some", "only", "value", "atLeast", "atMost", "exactly")
+# A count's OWL words: plain, with an other end, and how it reads.
 COUNTS = {"atLeast": ("owl:minCardinality", "owl:minQualifiedCardinality", "at least"),
           "atMost": ("owl:maxCardinality", "owl:maxQualifiedCardinality", "at most"),
           "exactly": ("owl:cardinality", "owl:qualifiedCardinality", "exactly")}
 
 
+# What a property holds (Format.md §4's `property`): how each comparison reads, and XML Schema's facets for a range.
+COMPARISONS = {"is": "is", "less": "less than", "more": "more than", "between": "between", "contains": "contains"}
+FACETS = {"less": ["maxExclusive"], "more": ["minExclusive"], "between": ["minInclusive", "maxInclusive"]}
+
+
 class Unwritten(Exception):
-    """An expression the crate does not say (yet): what a property holds, a word without a row, a class not in the Box."""
+    """An expression the crate does not say: a word or a property without a row, a class that is no item of the Box."""
+
+
+def said(value):
+    """A value as it is written in a literal and in a name."""
+    return ("true" if value else "false") if isinstance(value, bool) else str(value)
+
+
+def literal(row, value):
+    """A value as its property's kind says, with its type; one that does not read as it stays plain text, as written."""
+    text = said(value)
+    kind = ("date" if len(text) == 10 else "dateTime") if row.get("value") == "date" else VALUE_TYPE.get(row.get("value"), "string")
+    reads_ = {"string": False, "integer": re.fullmatch(r"-?[0-9]+", text) is not None,
+              "decimal": re.fullmatch(r"-?[0-9]+(\.[0-9]+)?", text) is not None, "boolean": isinstance(value, bool)}
+    return {"@value": text, "@type": XSD + kind} if reads_.get(kind, isinstance(value, str)) else text
 
 
 def count(n):
@@ -256,17 +276,12 @@ def count(n):
     return {"@value": str(int(n) if whole else 0), "@type": XSD + "nonNegativeInteger"}
 
 
-def quantifier(relation):
-    """The relation's quantifier when it is a sentence about every member of its from class (Format.md §6), else None."""
-    q = relation.get("quantifier")
-    return q if isinstance(q, dict) and q.get("kind") in QUANTIFIERS else None
-
-
 def expressions(box, items, title):
     """What a class says of every member, as the OWL class expressions the app's OWL export makes (Bas, 2026-12-08): a
     definition (owl:equivalentClass), a condition and a quantified relation (rdfs:subClassOf). Each part is an entity of
     its own with a blank id, `_:<class id>-<n>`, numbered a class in the order written: the definition, the conditions,
-    the sentences by date; a part before its parts, a list's cells after them. Optional content of the profile: an
+    the sentences by date; a part before its parts, a list's cells after them. What a property holds is a restriction
+    on the property: its value, or a range of them by XML Schema's facets. Optional content of the profile: an
     expression that cannot be said whole is left out whole, and the sidecar still has it."""
     out = []
     for cls in sorted(items):
@@ -309,6 +324,18 @@ def expressions(box, items, title):
                 cell["rdf:rest"] = ref(ids[k + 1]["@id"] if k + 1 < len(ids) else RDF + "nil")
             return ref(ids[0]["@id"])
 
+        def held(tree):
+            """(the property's row, the comparison, its value, the far end of "between") of what a property holds."""
+            part = tree["property"]
+            row = box.by_label.get(part.get("name")) if isinstance(part, dict) and isinstance(part.get("name"), str) else None
+            if not row or part.get("op") not in COMPARISONS:
+                raise Unwritten(tree)
+            value, far = (v if isinstance(v, (str, int, float)) else None for v in (part.get("value"), part.get("to")))
+            return row, part["op"], value, far if part["op"] == "between" else None
+
+        def range_words(op, value, far):
+            return f"{COMPARISONS[op]} {said(value)}" + (f" and {said(far)}" if far is not None else "")
+
         def words(tree, inner=False):
             """The expression in plain words, as a name: "has commander some Astronaut"."""
             if not isinstance(tree, dict):
@@ -326,9 +353,12 @@ def expressions(box, items, title):
                 if not isinstance(tree["oneOf"], list) or not tree["oneOf"]:
                     raise Unwritten(tree)
                 return "one of " + ", ".join(title(known(i)) for i in tree["oneOf"])
+            elif "property" in tree:
+                row, op, value, far = held(tree)
+                text = row.get("label") + (" " + range_words(op, value, far) if value is not None else "")
             else:
                 kind = next((k for k in QUANTIFIERS if k in tree), None)
-                if kind is None or "property" in tree or not isinstance(tree[kind], dict):
+                if kind is None or not isinstance(tree[kind], dict):
                     raise Unwritten(tree)
                 part = tree[kind]
                 text = sentence(word(part.get("relation"))[1], kind, part.get("n"),
@@ -369,6 +399,29 @@ def expressions(box, items, title):
             elif "not" in tree:
                 e = new("owl:Class", name)
                 e["owl:complementOf"] = expression(tree["not"])
+            elif "property" in tree:
+                # OWL 2's data restrictions, as the app's OWL export: one value, or a range of them.
+                row, op, value, far = held(tree)
+                e = new("owl:Restriction", name)
+                e["owl:onProperty"] = ref(urn(row["id"]))
+                if value is not None and op == "is":
+                    e["owl:hasValue"] = literal(row, value)
+                elif value is not None:
+                    if op in FACETS:
+                        facets = [(FACETS[op][0], value)] + ([(FACETS[op][1], far)] if far is not None else [])
+                        facets = [(key, literal(row, v)) for key, v in facets]
+                    else:
+                        facets = [("pattern", ".*" + re.sub(r"[\\.^$|?*+()\[\]{}]", lambda m: "\\" + m.group(), said(value)) + ".*")]
+                    first = facets[0][1]
+                    span = new("rdfs:Datatype", range_words(op, value, far))
+                    span["owl:onDatatype"] = ref(first["@type"] if isinstance(first, dict) else XSD + "string")
+                    parts = []
+                    for key, found in facets:
+                        facet = new("rdfs:Resource", f"{key} {found['@value'] if isinstance(found, dict) else found}")
+                        facet["xsd:" + key] = found
+                        parts.append(ref(facet["@id"]))
+                    span["owl:withRestrictions"] = cells(parts)
+                    e["owl:someValuesFrom"] = ref(span["@id"])
             else:
                 kind = next(k for k in QUANTIFIERS if k in tree)
                 part = tree[kind]
@@ -585,8 +638,7 @@ def graph(box):
     for r in box.relations:
         word, iri = word_key(box, r)
         source, target = uid(r["from"]), r.get("to")
-        # A sentence about every member is no fact about the class itself: its restriction says it (`expressions`).
-        if source in items and target and not quantifier(r):
+        if source in items and target:
             add(items[source], word, urn(target) if word == "@type" else ref(urn(target)))
         # Named by its sentence, "Apollo 11 shows Neil Armstrong", as RO-Crate wants every entity named.
         e = {"@id": urn(r["id"]), "@type": ["rdf:Statement", "Statement"],
@@ -594,6 +646,11 @@ def graph(box):
              "from": ref(urn(r["from"])), "word": ref(iri)}
         add(e, "to", ref(urn(target)) if target else None)
         add(e, "edgeType", one(types(r)))
+        # A sentence about every member of its from class (Format.md §6): the node says so, its restriction says what.
+        if quantifier(r):
+            e["quantifier"] = quantifier(r)["kind"]
+            if e["quantifier"] in COUNTS:
+                e["quantifierCount"] = int(count(quantifier(r).get("n"))["@value"])
         add(e, "dateCreated", r.get("created"))
         add(e, "description", r.get("note"))
         property_values(box, e, r.get("properties"), values)
@@ -620,6 +677,9 @@ def graph(box):
     add(root, "hasPart", one([ref(f["@id"]) for f in sorted(files, key=lambda f: f["@id"])]))
 
     stated = expressions(box, items, title)
+    # What a definition makes a thing, the Box not saying so: a member like any other (Bas, 2026-12-08).
+    for cls, thing in classify.members(box):
+        add(items[thing], "@type", urn(cls))
     for e in items.values():
         e["@type"] = one(e["@type"])
     descriptor = {"@id": "ro-crate-metadata.json", "@type": "CreativeWork",
