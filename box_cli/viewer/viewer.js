@@ -99,14 +99,15 @@
     route();
   }
 
-  // ── Where we are: #records/<id>, #connect, #data/<class> ───────────────────────────────────────────────────
+  // ── Where we are: #records/<id>, #connect, #data/<class>, and #<id> alone: a thing's web name ───────────────────────────────────────────────────
   function go(view, id) {
     const hash = '#' + view + (id ? '/' + id : '');
     if (location.hash === hash) route(); else location.hash = hash;
   }
   addEventListener('hashchange', () => box && route());
   function route() {
-    const [view, id] = location.hash.slice(1).split('/');
+    let [view, id] = location.hash.slice(1).split('/');
+    if (box.items.has(view.toUpperCase())) [view, id] = ['records', view.toUpperCase()];
     state.view = ['records', 'connect', 'data'].includes(view) ? view : 'records';
     if (state.view === 'records' && id && box.items.has(id)) state.item = id;
     if (state.view === 'data' && id && box.items.has(id)) state.data.cls = id;

@@ -452,6 +452,53 @@ class BoxCliTests(unittest.TestCase):
         if os.environ.get("KEEP_SENTENCES_BOX"):
             shutil.copytree(top, os.environ["KEEP_SENTENCES_BOX"], dirs_exist_ok=True)
 
+    def test_a_box_with_an_address_names_its_things_there(self):
+        """UPDATE_FIXTURES=1 rewrites ../box-fixtures/expected/<name>.web.ro-crate-metadata.json."""
+        path = next(p for p in APP_MADE if p.endswith("Apollo Moon flights.mem"))
+        box = Box(path)
+        box.memory["address"] = "https://example.org/boxes/apollo"
+        made = jsonld.export(box)
+        expected = os.path.join(SIBLINGS, "box-fixtures/expected/Apollo Moon flights.web.ro-crate-metadata.json")
+        if os.environ.get("UPDATE_FIXTURES"):
+            with open(expected, "wb") as f:
+                f.write(made)
+        with open(expected, encoding="utf-8") as f:
+            self.assertEqual(differences(json.load(f), json.loads(made)), [])
+        graph = {e["@id"]: e for e in json.loads(made)["@graph"]}
+        self.assertEqual(graph["./"]["url"], "https://example.org/boxes/apollo/")
+        for i in list(box.items) + list(box.rows) + [r["id"] for r in box.relations]:
+            self.assertIn("https://example.org/boxes/apollo/#" + i.lower(), graph)
+        # The Box id is the one urn:uuid left, and nothing points at a name the crate no longer has.
+        self.assertEqual(made.decode().count("urn:uuid:"), 1)
+        self.assertEqual([r for r in references(list(graph.values())) if r.startswith("urn:")], [])
+
+    def test_web_writes_a_folder_to_upload(self):
+        out = os.path.join(self.tmp, "web")
+        quiet = io.StringIO()
+        with contextlib.redirect_stdout(quiet), contextlib.redirect_stderr(quiet):
+            self.assertEqual(main(["web", SAMPLE, out]), 2)          # no address anywhere
+            self.assertEqual(main(["web", SAMPLE, out, "--address", "ftp://example.org/x"]), 2)
+            self.assertFalse(os.path.exists(out))
+            self.assertEqual(main(["web", SAMPLE, out, "--address", "https://example.org/boxes/s"]), 0)
+            self.assertEqual(main(["web", SAMPLE, out, "--address", "https://example.org/boxes/s"]), 2)     # not empty
+        mem = os.path.join(out, Box(SAMPLE).root_name + ".mem")
+        for name in ("index.html", "ro-crate-metadata.json", "memory.json"):
+            self.assertTrue(os.path.isfile(os.path.join(out, name)), name)
+        with open(os.path.join(out, "index.html"), encoding="utf-8") as f:
+            self.assertIn('type="application/ld+json" href="ro-crate-metadata.json"', f.read())
+        sent = Box(mem)
+        self.assertEqual(sent.memory["address"], "https://example.org/boxes/s/")
+        self.assertEqual(sent.export_state(), "current")
+        # The Box's own address serves the next time.
+        with contextlib.redirect_stdout(quiet), contextlib.redirect_stderr(quiet):
+            self.assertEqual(main(["web", mem, os.path.join(self.tmp, "again")]), 0)
+
+    def test_an_address_is_a_web_folder(self):
+        self.assertEqual(jsonld.address_of("https://example.org/a"), "https://example.org/a/")
+        for bad in (None, 3, "", "https://", "https:///a", "example.org/a", "https://example.org/a#b",
+                    "https://example.org/?a", "https://example.org/a b", 'https://example.org/"'):
+            self.assertIsNone(jsonld.address_of(bad), bad)
+
     def test_exports_are_as_expected(self):
         """UPDATE_FIXTURES=1 rewrites ../box-fixtures/expected/<name>.ro-crate-metadata.json and .ro-crate-preview.html."""
         for path in APP_MADE:

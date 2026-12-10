@@ -96,6 +96,25 @@ def urn(value):
     return "urn:uuid:" + str(value).lower()
 
 
+def address_of(text):
+    """A Box's web address as its names start (Format.md §10): http or https, without query or fragment, ending in a
+    slash as the folder it is. None for anything else."""
+    if isinstance(text, str) and re.fullmatch(r'https?://[^\s/?#<>"{}|\\^`][^\s?#<>"{}|\\^`]*', text):
+        return text.rstrip("/") + "/"
+
+
+def renamed(value, names):
+    """The graph with its names replaced where a name stands, in @id and @type; a value that looks like one stays."""
+    if isinstance(value, list):
+        return [renamed(v, names) for v in value]
+    if not isinstance(value, dict):
+        return value
+    def name(v):
+        return names.get(v, v) if isinstance(v, str) else renamed(v, names)
+    return {k: ([name(x) for x in v] if isinstance(v, list) else name(v)) if k in ("@id", "@type") else renamed(v, names)
+            for k, v in value.items()}
+
+
 def key_of(value):
     """An id as a JSON-LD key: RO-Crate allows only terms and compact IRIs there, so uuid: and not urn:uuid:."""
     return "uuid:" + str(value).lower()
@@ -549,6 +568,7 @@ def graph(box):
         add(root, "author", ref(author["@id"]))
         # Whoever sends a Box out publishes it (Bas, 2026-11-26).
         add(root, "publisher", ref(author["@id"]))
+    add(root, "url", address_of(memory.get("address")))
     add(root, "schemaVersion", box.format_version())
     add(root, "contentDigest", box.digest())
 
@@ -720,5 +740,14 @@ def described(entities, root):
 
 
 def export(box):
-    document = {"@context": [CRATE + "/context", CONTEXT], "@graph": graph(box)}
+    context, entities = CONTEXT, graph(box)
+    address = address_of(box.memory.get("address"))
+    if address:
+        # A Box with a web address names its things there, <address>#<id>, so a name can be looked up. The Box id
+        # stays a urn:uuid (#identifier's value): it says which Box, wherever it is.
+        ids = list(box.items) + list(box.rows) + [r["id"] for r in box.relations]
+        names = {urn(i): address + "#" + str(i).lower() for i in ids}
+        names.update({"urn:souvenance:inverse:" + r["id"].lower(): address + "#inverse-" + r["id"].lower() for r in box.rows.values()})
+        context, entities = {**CONTEXT, "uuid": address + "#"}, renamed(entities, names)
+    document = {"@context": [CRATE + "/context", context], "@graph": entities}
     return (json.dumps(document, ensure_ascii=False, indent=2) + "\n").encode("utf-8")

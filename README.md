@@ -12,6 +12,7 @@ A command-line tool for Souvenance Boxes (`.mem`). Python 3.9+, standard library
     box-cli unpack <box.mem> <dir>     extract the Box folder into dir
     box-cli pack <folder> [-o OUT.mem] [--no-export]   zip a Box folder, with a fresh export inside
     box-cli ro-crate <box> [-o OUT.zip]   zip a Box as an RO-Crate for an archive: the crate at the zip's root
+    box-cli web <box> <dir> [--address URL]   a folder to put on a web server at the Box's address
     box-cli viewer <dir>               write the standalone Box viewer (index.html) into dir
     box-cli mcp <boxes-dir>            an MCP server over a .mem, a Box folder or a folder of them
 
@@ -31,6 +32,12 @@ kind by a number or date property), `value` (a thing's property), `related` (wha
 from either end) and `search`. It only reads. In Claude Code: `claude mcp add boxes -- box-cli mcp ~/Boxes`; in
 Claude Desktop's `claude_desktop_config.json`:
 `{"mcpServers": {"boxes": {"command": "box-cli", "args": ["mcp", "/Users/you/Boxes"]}}}`.
+
+To give a Box and what is in it web addresses: `box-cli web box.mem apollo --address
+https://example.org/boxes/apollo/`, then upload the folder `apollo` there. It holds the Box's files, the viewer,
+`ro-crate-metadata.json` with every item, word and relation named `<address>#<id>`, and the `.mem`, which carries the
+address along. box-cli uploads nothing, and writes only into a new or empty folder. Everything in the folder is public
+once uploaded.
 
 To keep a Box in git: `box-cli unpack`, edit or review, `box-cli pack`; `box-cli diff old.mem new.mem` lists what changed.
 

@@ -123,6 +123,7 @@ class Box:
         self.prefix = ""          # the Box folder inside a .mem, with its slash
         self.findings = []        # (rule, where, message) met while reading
         self._zip = None
+        self.changed = {}         # name → bytes read in place of the file's: what `web` writes differently
         if os.path.isdir(path):
             names = [os.path.relpath(os.path.join(d, f), path).replace(os.sep, "/")
                      for d, _, fs in os.walk(path) for f in fs]
@@ -151,6 +152,8 @@ class Box:
             self._zip.close()
 
     def read(self, name):
+        if name in self.changed:
+            return self.changed[name]
         if self._zip:
             return self._zip.read(self._entries[self.prefix + name])
         with open(os.path.join(self.path, name), "rb") as f:
@@ -158,6 +161,8 @@ class Box:
 
     def size(self, name):
         """The file's size in bytes, from the zip's directory or the file system: no need to read it."""
+        if name in self.changed:
+            return len(self.changed[name])
         if self._zip:
             return self._entries[self.prefix + name].file_size
         return os.path.getsize(os.path.join(self.path, name))

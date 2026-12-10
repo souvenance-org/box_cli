@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```
-python3 -m box_cli info|ls|show|validate|export|unpack|pack|mcp …   # run without installing
+python3 -m box_cli info|ls|show|validate|export|unpack|pack|web|mcp …   # run without installing
 python3 -m unittest discover tests                 # all tests (runs the Node tests too, when node is there)
 node --test tests/                                 # the viewer's Box model alone
 python3 -m unittest tests.test_box_cli.BoxCliTests.test_exit_codes   # one test

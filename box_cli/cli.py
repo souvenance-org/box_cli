@@ -8,6 +8,7 @@ import sys
 import textwrap
 import time
 import zipfile
+from urllib.parse import quote
 
 from . import cypher, diff, html, jsonld, mcp, sqlite, validate
 from .box import EXPORT, Box, BoxError, entry_name, limits, types, uid
@@ -273,6 +274,44 @@ def crate(args):
     return write_zip(box, out, "", exported(box))
 
 
+def web(args):
+    """A Box as a folder to put on a web server at its address: its files, a fresh export, and the .mem to take away."""
+    box = Box(args.box)
+    if "memory.json" not in box.names:
+        raise BoxError(f"{args.box}: no memory.json")
+    given = args.address or box.memory.get("address")
+    address = jsonld.address_of(given)
+    if not address:
+        raise LookupError(f"not a web address: {given}" if given else "the Box has no web address: give --address")
+    # Never into what is there: a file taken out of the Box would stay online.
+    if os.path.exists(args.dir) and (not os.path.isdir(args.dir) or os.listdir(args.dir)):
+        raise LookupError(f"{args.dir}: not an empty folder")
+    if box.memory.get("address") != address:
+        box.memory["address"] = address       # travels with the Box, so whoever receives it names its things the same
+        box.changed["memory.json"] = (json.dumps(box.memory, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    warn_heic(box)
+    made = exported(box)
+    os.makedirs(args.dir, exist_ok=True)
+    mem = box.root_name + ".mem"
+    write_zip(box, os.path.join(args.dir, mem), box.root_name + "/", made)       # first: it checks the limits
+    if "index.html" in made:
+        # Where a program that follows a name finds the data.
+        links = (f'<link rel="alternate" type="application/ld+json" href="{EXPORT[0]}">\n'
+                 f'<link rel="alternate" type="application/zip" href="{quote(mem)}">\n</head>')
+        made["index.html"] = made["index.html"].replace(b"</head>", links.encode("utf-8"), 1)
+    else:
+        print("box-cli: warning: the Box has an index.html of its own: a name opens that page, not the viewer", file=sys.stderr)
+    files = {name: box.read(name) for name in box.names if not derived(box, name)}
+    for name, data in {**files, **made}.items():
+        path = os.path.join(args.dir, *name.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(data)
+    email = " and the sender's email address" if box.memory.get("email") else ""
+    print(f"box-cli: everything in {args.dir}{email} is public once uploaded to {address}", file=sys.stderr)
+    return 0
+
+
 def write_zip(box, out, prefix, made):
     partial = out + ".partial"
     try:
@@ -351,6 +390,12 @@ def main(argv=None):
     p = commands.add_parser("ro-crate", help="zip a Box as an RO-Crate for an archive (Zenodo): the crate at the "
                                              "zip's root, with a fresh export")
     p.add_argument("box"), p.add_argument("-o", "--out", metavar="OUT.zip"), p.set_defaults(run=crate)
+    p = commands.add_parser("web", help="write a folder to put on a web server: the Box, its things named at its "
+                                        "address, a viewer and the .mem")
+    p.add_argument("box"), p.add_argument("dir", help="a new or empty folder")
+    p.add_argument("--address", metavar="URL", help="where the folder will be, e.g. https://example.org/boxes/apollo/; "
+                                                    "without it the Box's own")
+    p.set_defaults(run=web)
     p = commands.add_parser("mcp", help="an MCP server on standard input and output over a .mem, a Box folder or a "
                                         "folder of them: Claude looks up in the Boxes (members, ranking, value, "
                                         "related, search, model)")
