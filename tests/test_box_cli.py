@@ -248,6 +248,9 @@ class BoxCliTests(unittest.TestCase):
         for term in jsonld.OWN:
             self.assertIn(f'<tr id="{term}">', made["ns/index.html"].decode(), "ns#term must land on the term")
         self.assertEqual(json.loads(made["ns/vocabulary.jsonld"])["@graph"][1:], list(jsonld.definitions()))
+        turtle = made["ns/vocabulary.ttl"].decode()
+        for term in jsonld.OWN:
+            self.assertIn(f"\nsouv:{term} a rdf:Property", turtle)
         profile = {e["@id"]: e for e in json.loads(made[w3id_pages.PROFILE_DIR + "/ro-crate-metadata.json"])["@graph"]}
         self.assertEqual((profile["#identifier"]["value"], profile["./"]["version"]), (jsonld.PROFILE, jsonld.PROFILE_VERSION))
         self.assertTrue(jsonld.PROFILE.endswith("/" + w3id_pages.PROFILE_DIR), "the profile's folder is its URI's path")

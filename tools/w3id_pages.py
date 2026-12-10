@@ -1,7 +1,7 @@
 """The pages https://w3id.org/souvenance leads to: python3 tools/w3id_pages.py ../Website/souvenance
 
-ns/: index.html (a term's anchor is its name, so ns#atPlace lands on it), context.jsonld (the repository's copy) and
-vocabulary.jsonld (the definitions every export carries, as one DefinedTermSet). Everything comes from the table in
+ns/: index.html (a term's anchor is its name, so ns#atPlace lands on it), context.jsonld (the repository's copy),
+vocabulary.jsonld (the definitions every export carries, as one DefinedTermSet) and vocabulary.ttl (the same as Turtle). Everything comes from the table in
 box_cli/jsonld.py, so the page cannot say other than the exports.
 profile/<version>/: the profile every export conformsTo, as a page (index.html) and a Profile Crate
 (ro-crate-metadata.json), as RO-Crate 1.3 asks of a profile.
@@ -79,6 +79,7 @@ def page():
 <title>Souvenance vocabulary</title>
 <meta name="description" content="The terms a Souvenance Box adds to schema.org when it is exported as an RO-Crate, under {jsonld.NS}">
 <link rel="alternate" type="application/ld+json" href="vocabulary.jsonld">
+<link rel="alternate" type="text/turtle" href="vocabulary.ttl">
 <style>
 {STYLE}
 </style>
@@ -92,7 +93,7 @@ def page():
 <div class="scroll"><table>
 <tr><th>Namespace</th><td><code>{jsonld.NS}</code></td></tr>
 <tr><th>Context</th><td><a href="context.jsonld"><code>context.jsonld</code></a>, embedded in every Box so it reads offline</td></tr>
-<tr><th>Definitions</th><td><a href="vocabulary.jsonld"><code>vocabulary.jsonld</code></a>, the same as in every Box</td></tr>
+<tr><th>Definitions</th><td><a href="vocabulary.jsonld"><code>vocabulary.jsonld</code></a>, the same as in every Box; as Turtle, <a href="vocabulary.ttl"><code>vocabulary.ttl</code></a></td></tr>
 <tr><th>Used with</th><td><a href="https://w3id.org/ro/crate/1.3">RO-Crate 1.3</a>, which is based on <a href="https://schema.org/">schema.org</a></td></tr>
 <tr><th>Rule</th><td>Terms are only added. The meaning of a published term never changes.</td></tr>
 </table></div>
@@ -137,6 +138,35 @@ def vocabulary():
              "description": "The terms a Souvenance Box adds to schema.org when it is exported as an RO-Crate.",
              "hasDefinedTerm": [jsonld.ref(t["@id"]) for t in terms]}
     return {"@context": [jsonld.CRATE + "/context", {"owl": jsonld.OWL}], "@graph": [whole] + terms}
+
+
+def turtle():
+    """vocabulary() as Turtle, for tools that read no JSON-LD: the same triples."""
+    whole, *terms = vocabulary()["@graph"]
+    prefixes = {"rdf": jsonld.RDF, "rdfs": "http://www.w3.org/2000/01/rdf-schema#", "owl": jsonld.OWL,
+                "schema": "http://schema.org/", "souv": jsonld.NS}
+
+    def name(iri):
+        if ":" not in iri:                  # a bare type of the RO-Crate context
+            return "schema:" + iri
+        if iri.split(":")[0] in prefixes:   # already prefixed
+            return iri
+        return next((f"{p}:{iri[len(ns):]}" for p, ns in prefixes.items() if iri.startswith(ns)), f"<{iri}>")
+
+    def quoted(text):
+        return json.dumps(text, ensure_ascii=False)
+
+    out = [f"@prefix {p}: <{ns}> ." for p, ns in prefixes.items()]
+    out += ["", f'<{whole["@id"]}> a schema:DefinedTermSet ;', f'    schema:name {quoted(whole["name"])} ;',
+            f'    schema:description {quoted(whole["description"])} ;',
+            "    schema:hasDefinedTerm " + ",\n        ".join(name(t["@id"]) for t in whole["hasDefinedTerm"]) + " ."]
+    for term in terms:
+        lines = [f'{name(term["@id"])} a {", ".join(dict.fromkeys(name(t) for t in term["@type"]))} ;']
+        lines += [f'    schema:name {quoted(term["name"])} ;', f'    rdfs:label {quoted(term["rdfs:label"])} ;',
+                  f'    rdfs:comment {quoted(term["rdfs:comment"])} ;']
+        lines += [f'    {k} {name(term[k]["@id"])} ;' for k in NAMES if k in term]
+        out += [""] + lines[:-1] + [lines[-1][:-1] + "."]
+    return ("\n".join(out) + "\n").encode()
 
 
 PROFILE_DIR = "profile/" + jsonld.PROFILE_VERSION
@@ -280,6 +310,7 @@ def files():
     with open(os.path.join(ROOT, "context.jsonld"), "rb") as f:
         context = f.read()
     return {"ns/index.html": page().encode(), "ns/context.jsonld": context, "ns/vocabulary.jsonld": as_json(vocabulary()),
+            "ns/vocabulary.ttl": turtle(),
             PROFILE_DIR + "/index.html": profile_page().encode(), PROFILE_DIR + "/ro-crate-metadata.json": as_json(profile_crate())}
 
 
