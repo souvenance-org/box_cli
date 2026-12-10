@@ -55,10 +55,12 @@ def findings(box):
     out = list(box.findings)
     title = lambda i: box.items[i]["meta"]["title"] if i in box.items else i
 
-    def values(where, properties, domains):
+    def values(where, properties, domains, card_born=False):
         for name, value in (properties or {}).items():
             row = box.by_label.get(name)
             value = plain(value)
+            if row is None and card_born and name == "Born":
+                continue    # the card's own, which asks no row
             if row is None:
                 out.append(("W04", where, f'property "{name}" has no row'))
             elif value is None:
@@ -82,9 +84,10 @@ def findings(box):
         if isinstance(meta.get("schemaVersion"), int) and meta["schemaVersion"] > SCHEMA_VERSION:
             out.append(("W06", item["path"], f'schemaVersion {meta["schemaVersion"]} is newer than this tool'))
         picture = uid((meta.get("picture") or {}).get("item") or "")
-        if picture and box.items.get(picture, {}).get("meta", {}).get("type") != "image":
+        # The image may be in another Box, and one that is not there reads as absent (Format.md §4).
+        if picture and picture in box.items and box.items[picture]["meta"]["type"] != "image":
             out.append(("E07", item["path"], "its picture is not an image item of the Box"))
-        values(item["path"], meta.get("properties"), box.classes_of(item["id"]))
+        values(item["path"], meta.get("properties"), box.classes_of(item["id"]), item.get("card_born", False))
 
     for relation in box.relations:
         where = f'relation {relation["id"]}'
@@ -104,7 +107,8 @@ def findings(box):
                 if wanted in box.items and wanted not in box.classes_of(end):
                     out.append(("W01", where, f'"{title(ends[0])} {row.get("label")} {title(ends[1])}": '
                                               f'{title(end)} is not a {title(wanted)}'))
-        values(where, relation.get("properties"), {uid(relation.get("relation") or "")})
+        # A property row's domain is a word's row, or a built-in type's name ("parent_of").
+        values(where, relation.get("properties"), {uid(relation.get("relation") or ""), *map(uid, types(relation))})
 
     # A relation row that says "only one" (functional): an item has it to one other at most; one that also reads the
     # same both ways counts its other end too.
@@ -123,7 +127,8 @@ def findings(box):
     for row in box.rows.values():
         for key in ("domain", "range"):
             target = uid(row.get(key) or "")
-            if target and target not in box.items and not (key == "domain" and "value" in row and target in box.rows):
+            words = box.rows.keys() | {uid(t) for t in RELATION_TYPES}
+            if target and target not in box.items and not (key == "domain" and "value" in row and target in words):
                 out.append(("E06", f'row "{row.get("label")}"', f"its {key} {target} is not in the Box"))
 
     for start in sorted(box.kind_of):

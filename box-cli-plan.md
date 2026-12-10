@@ -256,7 +256,7 @@ Errors (exit 1):
 | E04 | A relation's `from` or `to` is not an item of the Box. |
 | E05 | A relation names a `relation` row that is not in `relation-labels.json`. |
 | E06 | A row's `domain` or `range` is neither an item nor, for a property's domain, a relation word. |
-| E07 | An item's `picture` does not point to an image item. |
+| E07 | An item's `picture` points to an item of the Box that is not an image (one in another Box reads as absent). |
 
 Warnings (exit 1 only with `--strict`):
 

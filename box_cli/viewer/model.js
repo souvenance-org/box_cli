@@ -92,6 +92,15 @@
     return box;
   }
 
+  /** The day of a vCard's BDAY as 1990-05-04, or null, also for a birthday without a year (as box.py). */
+  function cardBirthday(text) {
+    const line = text.replace(/\r\n/g, '\n').replace(/\n /g, '').split('\n').find((x) => /^BDAY[:;]/i.test(x) && x.includes(':'));
+    const found = line && /^(\d{4})-?(\d{2})-?(\d{2})/.exec(line.slice(line.indexOf(':') + 1).trim());
+    if (!found || line.toUpperCase().includes('X-APPLE-OMIT-YEAR=' + found[1])) return null;
+    const day = found.slice(1).join('-'), date = new Date(day + 'T00:00:00Z');
+    return !isNaN(date) && date.toISOString().startsWith(day) ? day : null;
+  }
+
   class Box {
     constructor(source, prefix, names) {
       this.source = source;
@@ -124,6 +133,12 @@
         if (!meta || typeof meta !== 'object' || !meta.id || !meta.type || !meta.title) return;
         if (!this.items.has(uid(meta.id))) this.items.set(uid(meta.id), { id: uid(meta.id), path, meta });
       });
+
+      // A contact's Born is its card's BDAY, over one in the sidecar.
+      await Promise.all([...this.items.values()].filter((it) => it.meta.type === 'person' && /\.vcf$/i.test(it.path)).map(async (it) => {
+        const day = cardBirthday((await this.text(it.path)) || '');
+        if (day) it.meta.properties = { ...it.meta.properties, Born: day };
+      }));
 
       this.relations = [];
       if (names.has('relations.jsonl')) {

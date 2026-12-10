@@ -2,9 +2,11 @@
 
 Everything is kept as the JSON it came from: nothing here writes, so nothing can be lost.
 """
+import datetime
 import hashlib
 import json
 import os
+import re
 import time
 import unicodedata
 import zipfile
@@ -96,6 +98,19 @@ def reads(relation, backwards=False):
     """A built-in relation's word, from its from end or backwards: the first of its types that has one, else related."""
     kind = next((t for t in [relation.get("type")] + types(relation) if t in READS), "related")
     return READS[kind][backwards]
+
+
+def card_birthday(text):
+    """The day of a vCard's BDAY as 1990-05-04, or None, also for a birthday without a year (as MetaExtractor)."""
+    lines = text.replace("\r\n", "\n").replace("\n ", "").split("\n")
+    line = next((x for x in lines if x.upper().startswith(("BDAY:", "BDAY;")) and ":" in x), None)
+    found = line and re.match(r"(\d{4})-?(\d{2})-?(\d{2})", line.split(":", 1)[1].strip())
+    if not found or f"X-APPLE-OMIT-YEAR={found[1]}" in line.upper():
+        return None
+    try:
+        return datetime.date(*map(int, found.groups())).isoformat()
+    except ValueError:
+        return None
 
 
 def uid(value):
@@ -213,7 +228,14 @@ class Box:
             if uid(meta["id"]) in self.items:
                 self.findings.append(("E03", name + SIDECAR, f"item id {meta['id']} is used twice"))
                 continue
-            self.items[uid(meta["id"])] = {"id": uid(meta["id"]), "path": name, "meta": meta}
+            item = self.items[uid(meta["id"])] = {"id": uid(meta["id"]), "path": name, "meta": meta}
+            # A contact's Born is its card's BDAY, over one in the sidecar; read, never written (Format.md §4).
+            if meta["type"] == "person" and name.lower().endswith(".vcf"):
+                day = card_birthday(self.read(name).decode("utf-8", "replace"))
+                if day:
+                    own = meta.get("properties") if isinstance(meta.get("properties"), dict) else {}
+                    item["card_born"] = "Born" not in own
+                    meta["properties"] = {**own, "Born": day}
 
         self.relations = []
         if "relations.jsonl" in names:
