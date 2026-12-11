@@ -469,7 +469,7 @@ def main(argv=None):
                         "it, lom IEEE LOM for learning material, inveniordm the draft Zenodo and other InvenioRDM "
                         "repositories take")
     p.add_argument("--json", action="store_true"), p.set_defaults(run=catalogue_record)
-    p = commands.add_parser("viewer", help="write the standalone Box viewer (index.html and its files) into DIR")
+    p = commands.add_parser("viewer", help="write the standalone Box viewer (index.html) and the librarian's desk (desk.html) into DIR")
     p.add_argument("dir"), p.set_defaults(run=viewer)
     p = commands.add_parser("unpack", help="extract the Box folder of a .mem into DIR")
     p.add_argument("box"), p.add_argument("dir"), p.set_defaults(run=unpack)
