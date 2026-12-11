@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```
-python3 -m box_cli info|ls|show|validate|export|unpack|pack|web|mcp …   # run without installing
+python3 -m box_cli info|ls|show|validate|record|export|unpack|pack|web|mcp …   # run without installing
 python3 -m unittest discover tests                 # all tests (runs the Node tests too, when node is there)
 node --test tests/                                 # the viewer's Box model alone
 python3 -m unittest tests.test_box_cli.BoxCliTests.test_exit_codes   # one test
@@ -18,6 +18,7 @@ UPDATE_FIXTURES=1 python3 -m unittest tests.test_box_cli.BoxCliTests.test_export
 python3 tools/compare_jsonld.py a.json b.json      # two exports, compared after parsing
 python3 tools/check_exports.py                     # pyld, RO-Crate 1.3 validator, html5lib over the fixtures' exports
                                                    # (first run installs them in tools/.venv; needs network)
+python3 tools/check_records.py                    # lxml and DataCite's schemas over the fixtures' DataCite records
 ```
 
 A change to the JSON-LD export changes the expected exports: regenerate them and read the diff in box-fixtures.
@@ -55,6 +56,10 @@ The package is flat (the multi-package layout in plan §5.2 was not adopted):
   port must give the same bytes, `box-fixtures/expected/<name>.cypher`). The app (Souvenance) implements the same export; the two must agree
   after JSON parsing (D12). `html.py` contains its own small Markdown/RTF renderers that must emit only safe
   HTML (`test_a_hostile_box_renders_as_text`).
+- `record.py` — a catalogue record from a Box (plan §6.6): `fields(box, doi)` gives each field with the part of the Box
+  it came from, `datacite` and `dublin_core` the same record as XML, built by hand so a port gives the same bytes
+  (`box-fixtures/expected/<name>.datacite.xml`, `.oai_dc.xml`). Pure as the exports. A field the Box does not say is
+  empty, never guessed.
 - `ask.py` / `mcp.py` — `box-cli mcp <boxes-dir>`: `ask.Desk` is the app's Ask look-ups (`AskDesk` in Souvenance
   `App/Ask/AskTools.swift`: members, ranking, value, related) plus search (`Node.matches`), the model, and box-cli's
   own `show` (all of one item, a class's rule in words) and `path` (`chain`, which the `path` command uses), pure, each

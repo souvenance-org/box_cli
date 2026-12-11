@@ -142,6 +142,14 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
   as a look-up (one `chain` for both), and says of a step that is a quantified relation that it is the model's claim.
   Both take an item's title or id. A name that is no title and fits several items is not guessed at: the hint names
   them. They are box-cli's own, not Ask's. Not yet in a release: `mcp` in 0.1.4 has six tools.
+- A catalogue record from a Box (Souvenance `Design/Librarians.md`, piece 3; 2026-12-11): `record.py`, pure as the
+  exports, and the `record` command. `fields(box, doi)` is the record with, for each field, the part of the Box it
+  came from; `datacite` and `dublin_core` write it as DataCite XML (kernel 4) and as `oai_dc` (6.6). What the Box
+  does not say is an empty field; in DataCite's XML a mandatory one is DataCite's own `:tba` or `:unkn`. The expected
+  records are `box-fixtures/expected/<name>.datacite.xml` and `.oai_dc.xml`, byte for byte, for the ports to come
+  (the librarian's desk in JavaScript, the app in Swift). `tools/check_records.py` validates the DataCite records
+  against DataCite's schemas, kernels 4.4 to 4.7. Not built: the record a repository's own interface takes
+  (InvenioRDM, Dataverse), a learning-object scheme, DataCite JSON.
 - What a catalogue asks of a Box (Bas, 2026-12-11; Souvenance `Design/Librarians.md`, Format.md §2 and §10): six
   optional members of `memory.json`, `summary`, `language`, `subjects`, `audience`, `level` (ISCED 2011) and `kind`,
   read by `box.catalogue`, shown by `info`, checked by W12, and said on the crate's root in schema.org's words (6.3).
@@ -255,6 +263,7 @@ He exports a Box from the app and runs the comparison tool against the CLI's out
 | `box-cli unpack <box.mem> <dir>` | Extracts the Box folder. |
 | `box-cli pack <dir> [-o OUT.mem] [--no-export]` | Zips a Box folder as box-maker does: under `<name>/`, images stored, the rest deflated. Refreshes the export first unless `--no-export`. |
 | `box-cli diff <a> <b>` | Items, relations, words and properties added, removed or changed, matched by id. Ignores the export files and `exportedAt`. |
+| `box-cli record <box> [--doi DOI] [--as datacite\|dc]` | What a repository's catalogue asks of the Box, each field with the part of the Box it came from; with `--as`, the record itself as DataCite XML or as Dublin Core (6.6). |
 | `box-cli build <spec.json>… -o <dir>` | The existing `build_box.py`, moved in unchanged in behaviour. |
 | `box-cli spec <box>` | Later: writes a box-maker spec from a Box, so it can be edited and rebuilt. |
 
@@ -639,6 +648,34 @@ So a tool can tell that an export is out of date:
 4. `contentDigest` is `sha256:` plus the SHA-256 of the joined lines in hex.
 
 The app may leave `contentDigest` out. Then the freshness of the export is unknown, and `box-cli info` says so.
+
+### 6.6 The catalogue record
+
+`record.fields` reads only `memory.json` and the relations: the same parts the crate's root is made of (6.3).
+
+| Field | From the Box | DataCite (kernel 4) | Dublin Core (`oai_dc`) |
+|---|---|---|---|
+| `doi` | not in the Box: `--doi` | `identifier`; `:tba` without one | `identifier`, as `https://doi.org/…` |
+| `title` | `name`, else the folder's name | `title` | `title` |
+| `creators` | `madeBy`, `orcid`, `affiliation`, `ror` | `creator` with `nameIdentifier` (ORCID) and `affiliation` (ROR); `:unkn` without a maker | `creator`, the name |
+| `publisher` | `madeBy`: who sends a Box out publishes it | `publisher`; `:unkn` without a maker | `publisher` |
+| `year`, `date` | `exportedAt` | `publicationYear`; `date` Issued | `date` |
+| `type`, `kind` | every Box is a Dataset; `kind` | `resourceType`: general Dataset, the text the kind, else "Souvenance Box" | `type`, twice |
+| `description` | `summary` | `description` Abstract | `description` |
+| `subjects` | `subjects` | `subject`, the `iri` as `valueURI` | `subject`, the name |
+| `language` | `language` | `language` | `language` |
+| `level` | `level` | `subject` in the scheme ISCED 2011, the level as `classificationCode` | none |
+| `audience` | `audience` | none | none |
+| `version` | the day of `exportedAt` | `version` | none |
+| `license` | `license`; without one, all rights reserved | `rights` with `rightsURI` and the SPDX `rightsIdentifier` | `rights`, the name and the address |
+| `references` | link items that are the `to` of a `cites` or the `from` of an `is_source_for`, with an `http` or `https` address | `relatedIdentifier` URL, References | `relation` |
+| `identifier` | `id` | `alternateIdentifier` UUID | `identifier` |
+| `address` | `address` | `alternateIdentifier` URL | `identifier` |
+
+- **Never a guess.** A maker's name is given as written, not split into family and given name, and not said to be a
+  person. A Box that was never sent has no year: it has no DataCite record until it is packed.
+- **A Box is data.** Text goes into XML escaped, and what XML 1.0 does not allow is left out.
+- **The audience has no place** in DataCite or in Dublin Core's fifteen elements: it is in `fields` and in the crate.
 
 ## 7. Milestones
 

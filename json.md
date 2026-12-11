@@ -90,6 +90,43 @@ directly.
 One object per finding, for every Box named: the `box` as named on the command line, the `rule` of plan §4.3 (`E..` an
 error, `W..` a warning), `where` (the file, line or relation) and the `message`.
 
+## `box-cli record <box> [--doi DOI] --json`
+
+```json
+[
+  {"field": "doi", "value": null, "from": "--doi: the repository gives it"},
+  {"field": "title", "value": "Apollo Moon flights", "from": "memory.json \"name\""},
+  {"field": "subjects", "value": [{"name": "Apollo program", "iri": "http://www.wikidata.org/entity/Q46611"}],
+   "from": "memory.json \"subjects\""},
+  {"field": "license", "value": {"name": "Creative Commons Attribution 4.0 International",
+   "url": "https://creativecommons.org/licenses/by/4.0/", "spdx": "CC-BY-4.0"}, "from": "memory.json \"license\""}
+]
+```
+
+What a repository's catalogue asks of the Box, a `field` each, in a form's order. `value` is `null` where the Box does
+not say it, and nothing is guessed. `from` names the part of the Box the value came from, or would come from.
+
+| `field` | `value` |
+|---|---|
+| `doi` | The DOI given with `--doi`, without `https://doi.org/` |
+| `title` | The Box's name |
+| `creators` | Who made it: a `name` and, when the Box says them, their `orcid`, `affiliation` and its `ror`, as URLs |
+| `publisher` | Who sent the Box out |
+| `year`, `date`, `version` | The year and the day the Box was sent; the day is its version too |
+| `type` | `Dataset`, for every Box |
+| `kind` | `course`, `reference`, `collection`, `research` or `talk` |
+| `description` | The author's summary |
+| `subjects` | Each a `name` and, when it has one, an `iri` |
+| `language` | A BCP 47 tag |
+| `level` | The stages of education it is for: each the ISCED 2011 `code` and its `name` |
+| `audience` | Who it is for, in the author's words |
+| `license` | Its `name` and, for a license given as an address, its `url` and, when known, its `spdx` identifier. A Box without one says `All rights reserved` |
+| `references` | The link items that are cited or are a source: each its `title` and `url` |
+| `identifier` | The Box's id as `urn:uuid:` |
+| `address` | Where the Box is on the web, when it carries an address |
+
+`--as datacite` and `--as dc` write the record itself, as XML, and take no `--json`.
+
 ## `box-cli path <box> <a> <b> [--classes] --json`
 
 ```json

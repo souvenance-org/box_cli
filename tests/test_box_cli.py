@@ -10,9 +10,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 import zipfile
 
-from box_cli import cypher, diff, html, jsonld, sqlite, validate
+from box_cli import cypher, diff, html, jsonld, record, sqlite, validate
 from box_cli import box as box_module
 from box_cli.ask import Desk
 from box_cli.box import EXPORT, Box, uid
@@ -649,6 +650,85 @@ class BoxCliTests(unittest.TestCase):
                     f.write(made)
             with self.subTest(script), open(script, "rb") as f:
                 self.assertEqual(f.read(), made)
+            # The catalogue records too, byte for byte, without a DOI: any port of record.py is held to them.
+            for form, ending in (("datacite", ".datacite.xml"), ("dc", ".oai_dc.xml")):
+                written = os.path.join(SIBLINGS, "box-fixtures/expected", name.replace(".ro-crate-metadata.json", ending))
+                made = record.FORMS[form](Box(path))
+                if os.environ.get("UPDATE_FIXTURES"):
+                    with open(written, "wb") as f:
+                        f.write(made)
+                with self.subTest(written), open(written, "rb") as f:
+                    self.assertEqual(f.read(), made)
+
+    def test_a_record_says_where_each_field_came_from(self):
+        """What a repository's catalogue asks (Librarians.md, piece 3): every field with its part of the Box, an empty
+        field where the Box does not say it, and the same record as DataCite XML and as Dublin Core."""
+        link = lambda i, url: {"id": i, "type": "link", "title": i, "originalURL": url}
+        files = {"a.md": "", "a.md.meta.json": {"id": "A1", "type": "note", "title": "a"},
+                 "s.md": "", "s.md.meta.json": link("C1", "https://example.org/source?a=1&b=2"),
+                 "t.md": "", "t.md.meta.json": link("C2", "javascript:alert(1)"),
+                 "relations.jsonl": "\n".join(json.dumps(r) for r in (
+                     {"id": "R1", "from": "A1", "to": "C1", "type": "cites"}, {"id": "R2", "from": "A1", "to": "C2", "type": "cites"}))}
+        memory = {"id": "B0", "name": 'A <b>"Box"</b> & \x0b more', "exportedAt": "2026-12-11T08:30:00+01:00",
+                  "madeBy": "<script>alert(1)</script>", "orcid": "https://orcid.org/0000-0002-1825-0097",
+                  "affiliation": "A&B", "ror": "https://ror.org/04aj4c181", "address": "https://example.org/boxes/a",
+                  "license": "https://creativecommons.org/licenses/by-sa/4.0/", "summary": "x & y < z", "language": "en-GB",
+                  "subjects": [{"name": "Jupiter", "iri": "http://www.wikidata.org/entity/Q319"}, "Moons"],
+                  "audience": "A class", "level": [3, 2], "kind": "course"}
+        box = Box(self.box({**files, "memory.json": memory}))
+        found = {f["field"]: f for f in record.fields(box, "10.5072/zenodo.1")}
+        self.assertTrue(all(f["from"] for f in found.values()), "every field says where it came from, or would")
+        self.assertEqual(found["creators"]["value"], [{"name": memory["madeBy"], "orcid": memory["orcid"],
+                                                       "affiliation": "A&B", "ror": memory["ror"]}])
+        self.assertEqual((found["year"]["value"], found["date"]["value"], found["version"]["value"]), ("2026", "2026-12-11", "2026-12-11"))
+        self.assertEqual(found["level"]["value"], [{"code": 2, "name": "Lower secondary education"},
+                                                   {"code": 3, "name": "Upper secondary education"}])
+        self.assertEqual(found["license"]["value"]["spdx"], "CC-BY-SA-4.0")
+        self.assertEqual(found["references"]["value"], [{"title": "C1", "url": "https://example.org/source?a=1&b=2"}],
+                         "only an address a catalogue can follow")
+        self.assertEqual(found["address"]["value"], "https://example.org/boxes/a/")
+        # DataCite: well-formed whatever the Box says, every mandatory property there.
+        ns = {"d": record.DATACITE}
+        tree = ET.fromstring(record.datacite(box, "10.5072/zenodo.1"))
+        text = lambda path: [e.text for e in tree.findall(path, ns)]
+        self.assertEqual(text("d:identifier"), ["10.5072/zenodo.1"])
+        self.assertEqual(text("d:titles/d:title"), ['A <b>"Box"</b> &  more'], "what XML does not allow is left out")
+        self.assertEqual(text("d:creators/d:creator/d:creatorName"), ["<script>alert(1)</script>"])
+        self.assertEqual(tree.find("d:creators/d:creator/d:affiliation", ns).get("affiliationIdentifier"), memory["ror"])
+        self.assertEqual(text("d:subjects/d:subject"), ["Jupiter", "Moons", "Lower secondary education", "Upper secondary education"])
+        self.assertEqual([e.get("classificationCode") for e in tree.findall("d:subjects/d:subject", ns)], [None, None, "2", "3"])
+        self.assertEqual(text("d:relatedIdentifiers/d:relatedIdentifier"), ["https://example.org/source?a=1&b=2"])
+        self.assertEqual(tree.find("d:resourceType", ns).get("resourceTypeGeneral"), "Dataset")
+        self.assertEqual(tree.find("d:rightsList/d:rights", ns).get("rightsIdentifier"), "CC-BY-SA-4.0")
+        # Dublin Core: only its fifteen elements.
+        dc = ET.fromstring(record.dublin_core(box, "10.5072/zenodo.1"))
+        fifteen = {"title", "creator", "subject", "description", "publisher", "contributor", "date", "type", "format",
+                   "identifier", "source", "language", "relation", "coverage", "rights"}
+        self.assertTrue({e.tag.split("}")[1] for e in dc} <= fifteen)
+        self.assertEqual([e.text for e in dc if e.tag.endswith("}identifier")],
+                         ["https://doi.org/10.5072/zenodo.1", "urn:uuid:b0", "https://example.org/boxes/a/"])
+        # The command: the DOI as people paste it.
+        code, out = self.run_quiet("record", box.path, "--doi", "https://doi.org/10.5072/zenodo.1", "--json")
+        self.assertEqual((code, json.loads(out)[0]["value"]), (0, "10.5072/zenodo.1"))
+        self.assertEqual(self.run_quiet("record", box.path, "--doi", "nonsense")[0], 2)
+        self.assertEqual(self.run_quiet("record", box.path, "--as", "dc")[1].encode(), record.dublin_core(box))
+        # A Box that says little: empty fields, DataCite's words for what is unknown, and all rights reserved.
+        bare = Box(self.box({**files, "memory.json": {"id": "B0", "name": "Box", "exportedAt": "2026-12-11T08:30:00Z"}}))
+        empty = [f["field"] for f in record.fields(bare) if f["value"] is None]
+        self.assertEqual(empty, ["doi", "creators", "publisher", "kind", "description", "subjects", "language", "level",
+                                 "audience", "address"])
+        tree = ET.fromstring(record.datacite(bare))
+        self.assertEqual((text("d:identifier"), text("d:creators/d:creator/d:creatorName"), text("d:publisher")),
+                         ([":tba"], [":unkn"], [":unkn"]))
+        self.assertEqual(text("d:rightsList/d:rights"), ["All rights reserved"])
+        for form in record.FORMS:
+            for path in [SAMPLE] + APP_MADE:
+                ET.fromstring(record.FORMS[form](Box(path)))
+        # A Box never sent has no year, and so no DataCite record.
+        unsent = self.box({**files, "memory.json": {"id": "B0", "name": "Box"}})
+        self.assertIsNone(record.datacite(Box(unsent)))
+        self.assertEqual(self.run_quiet("record", unsent, "--as", "datacite")[0], 2)
+        self.assertEqual(self.run_quiet("record", unsent, "--as", "dc")[0], 0)
 
     def test_compare_jsonld_matches_by_id_and_ignores_order(self):
         a = {"@graph": [{"@id": "x", "k": [1, 2], "n": 1.0}, {"@id": "y"}]}
@@ -968,14 +1048,14 @@ class BoxCliTests(unittest.TestCase):
             elif isinstance(value, list):
                 for v in value:
                     yield from keys(v)
-        commands = [["info", SAMPLE], ["ls", SAMPLE], ["show", SAMPLE, "jupiter"], ["validate", SAMPLE],
+        commands = [["info", SAMPLE], ["ls", SAMPLE], ["show", SAMPLE, "jupiter"], ["validate", SAMPLE], ["record", SAMPLE],
                     ["path", SAMPLE, "io", "juno arrives at jupiter"], ["diff", SAMPLE, APP_MADE[0]]]
         for argv in commands:
             with self.subTest(argv[0]):
                 for k in set(keys(json.loads(self.run_quiet(*argv, "--json")[1]))):
                     self.assertTrue(f"`{k}`" in documented, f"json.md does not explain `{k}`")
         for path in [SAMPLE] + APP_MADE:
-            for argv in (["info", path], ["ls", path], ["show", path, Box(path).relations[0]["from"]],
+            for argv in (["info", path], ["ls", path], ["record", path], ["show", path, Box(path).relations[0]["from"]],
                          ["path", path, Box(path).relations[0]["from"], Box(path).relations[-1]["to"]]):
                 with self.subTest(argv[0], box=os.path.basename(path)):
                     self.assertTrue(all(len(line) <= 80 for line in self.run_quiet(*argv)[1].splitlines()))

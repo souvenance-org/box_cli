@@ -4,13 +4,14 @@ import collections
 import importlib.resources
 import json
 import os
+import re
 import sys
 import textwrap
 import time
 import zipfile
 from urllib.parse import quote
 
-from . import cypher, diff, html, jsonld, mcp, sqlite, validate
+from . import cypher, diff, html, jsonld, mcp, record, sqlite, validate
 from .ask import chain
 from .box import EXPORT, ISCED, Box, BoxError, catalogue, entry_name, limits, uid
 
@@ -165,6 +166,51 @@ def check(args):
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     return 1 if failed else 0
+
+
+def catalogue_record(args):
+    """What a repository's catalogue asks of the Box, each field with where in the Box it came from (record.py)."""
+    box = Box(args.box)
+    doi = re.sub(r"^(https?://(dx\.)?doi\.org/|doi:)", "", args.doi.strip(), flags=re.I) if args.doi else None
+    if doi and not re.fullmatch(record.DOI, doi):
+        raise LookupError(f'"{args.doi}" is not a DOI, such as 10.5072/zenodo.653034')
+    if args.form:
+        made = record.FORMS[args.form](box, doi)
+        if made is None:
+            raise LookupError("a DataCite record names the year the Box was sent: pack the Box first (box-cli pack)")
+        sys.stdout.write(made.decode("utf-8"))
+        return 0
+    found = record.fields(box, doi)
+    if args.json:
+        print(json.dumps(found, ensure_ascii=False, indent=2))
+        return 0
+
+    def words(value):
+        """A value on one line: a list by its members, a member by its name and what names it elsewhere."""
+        if isinstance(value, list):
+            return "; ".join(words(v) for v in value)
+        if isinstance(value, dict):
+            first = str(value.get("name") or value.get("title") or "")
+            if "code" in value:
+                first = f'{value["code"]} {first}'
+            rest = [str(value[k]) for k in ("orcid", "affiliation", "ror", "iri", "url", "spdx") if value.get(k)]
+            return first + (f' ({", ".join(rest)})' if rest else "")
+        return str(value)
+
+    for f in found:
+        # Wrapped, not cut: a record is read whole. Only an address longer than the line is cut.
+        wrap = lambda text, lead: print("\n".join(fit(line) for line in textwrap.wrap(
+            text, WIDTH, initial_indent=lead, subsequent_indent=" " * 13, break_long_words=False, break_on_hyphens=False)))
+        if f["field"] == "references" and f["value"]:
+            print(f'{"references:":13}{len(f["value"])}, {f["from"]}')
+            for ref in f["value"]:
+                print(fit(f'{"":13}{ref["url"]}'))
+        elif f["value"] is None:
+            wrap(f'not said ({f["from"]})', f'{f["field"] + ":":13}')
+        else:
+            wrap(words(f["value"]), f'{f["field"] + ":":13}')
+            wrap(f'({f["from"]})', " " * 13)
+    return 0
 
 
 def warn_heic(box):
@@ -368,6 +414,12 @@ def main(argv=None):
     target.add_argument("--stdout", choices=["jsonld", "html", "cypher", "sql", "sqlite"],
                         help="one of the exports to standard output: cypher is the Box for Neo4j, sqlite a database "
                              "(redirect it to a file), sql the same as SQL")
+    p = commands.add_parser("record", help="what a repository's catalogue asks of the Box, each field with where in "
+                                           "the Box it came from; or that record as a file")
+    p.add_argument("box"), p.add_argument("--doi", help="the DOI the repository gave or reserved")
+    p.add_argument("--as", dest="form", choices=sorted(record.FORMS),
+                   help="the record itself to standard output: datacite is DataCite XML, dc Dublin Core as OAI-PMH gives it")
+    p.add_argument("--json", action="store_true"), p.set_defaults(run=catalogue_record)
     p = commands.add_parser("viewer", help="write the standalone Box viewer (index.html and its files) into DIR")
     p.add_argument("dir"), p.set_defaults(run=viewer)
     p = commands.add_parser("unpack", help="extract the Box folder of a .mem into DIR")
