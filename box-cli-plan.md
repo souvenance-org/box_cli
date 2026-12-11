@@ -148,8 +148,10 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
   does not say is an empty field; in DataCite's XML a mandatory one is DataCite's own `:tba` or `:unkn`. The expected
   records are `box-fixtures/expected/<name>.datacite.xml` and `.oai_dc.xml`, byte for byte, for the ports to come
   (the librarian's desk in JavaScript, the app in Swift). `tools/check_records.py` validates the DataCite records
-  against DataCite's schemas, kernels 4.4 to 4.7. Not built: the record a repository's own interface takes
-  (InvenioRDM, Dataverse), a learning-object scheme, DataCite JSON.
+  against DataCite's schemas, kernels 4.4 to 4.7. `inveniordm` writes the draft InvenioRDM's interface takes
+  (Zenodo; `expected/<name>.inveniordm.json`, the same after parsing); the tool holds it to invenio-rdm-records' own
+  schema keys, vocabularies and identifier checks. No sandbox has accepted one yet: that takes a token of Bas's. Not
+  built: Dataverse's and DSpace's own forms, a learning-object scheme, DataCite JSON.
 - What a catalogue asks of a Box (Bas, 2026-12-11; Souvenance `Design/Librarians.md`, Format.md §2 and §10): six
   optional members of `memory.json`, `summary`, `language`, `subjects`, `audience`, `level` (ISCED 2011) and `kind`,
   read by `box.catalogue`, shown by `info`, checked by W12, and said on the crate's root in schema.org's words (6.3).
@@ -263,7 +265,7 @@ He exports a Box from the app and runs the comparison tool against the CLI's out
 | `box-cli unpack <box.mem> <dir>` | Extracts the Box folder. |
 | `box-cli pack <dir> [-o OUT.mem] [--no-export]` | Zips a Box folder as box-maker does: under `<name>/`, images stored, the rest deflated. Refreshes the export first unless `--no-export`. |
 | `box-cli diff <a> <b>` | Items, relations, words and properties added, removed or changed, matched by id. Ignores the export files and `exportedAt`. |
-| `box-cli record <box> [--doi DOI] [--as datacite\|dc]` | What a repository's catalogue asks of the Box, each field with the part of the Box it came from; with `--as`, the record itself as DataCite XML or as Dublin Core (6.6). |
+| `box-cli record <box> [--doi DOI] [--as datacite\|dc\|inveniordm]` | What a repository's catalogue asks of the Box, each field with the part of the Box it came from; with `--as`, the record itself as DataCite XML, as Dublin Core or as the draft an InvenioRDM repository takes (6.6). |
 | `box-cli build <spec.json>… -o <dir>` | The existing `build_box.py`, moved in unchanged in behaviour. |
 | `box-cli spec <box>` | Later: writes a box-maker spec from a Box, so it can be edited and rebuilt. |
 
@@ -672,10 +674,29 @@ The app may leave `contentDigest` out. Then the freshness of the export is unkno
 | `identifier` | `id` | `alternateIdentifier` UUID | `identifier` |
 | `address` | `address` | `alternateIdentifier` URL | `identifier` |
 
+The draft for InvenioRDM (`POST /api/records`; what `rocrate-inveniordm -d` reads) says the same, in its own form:
+
+| Field | InvenioRDM draft |
+|---|---|
+| `doi` | not sent: the repository's own |
+| `title`, `date`, `version` | `title`, `publication_date`, `version` |
+| `creators` | `creators`: a person, the name as written as `family_name` (InvenioRDM shows it as the name), the ORCID iD and the ROR ID without their address; left out without a maker |
+| `publisher` | `publisher`; left out without a maker, and the repository then names itself |
+| `type`, `kind` | `resource_type` `dataset`; the kind has no place |
+| `description` | `description`, escaped: InvenioRDM reads it as HTML |
+| `subjects`, `level` | `subjects`, free keywords: the names, and each level's ISCED name. A subject's `iri` has no place |
+| `language` | `languages`, the three-letter code (`ISO_639_3`, from InvenioRDM's own list) |
+| `license` | `rights`: the SPDX identifier in small letters as `id`; another license its name as `title` and its address as `link` |
+| `references` | `related_identifiers`, scheme `url`, relation `references` |
+| `identifier`, `address` | `identifiers`, schemes `urn` and `url` |
+| `audience` | none |
+
 - **Never a guess.** A maker's name is given as written, not split into family and given name, and not said to be a
   person. A Box that was never sent has no year: it has no DataCite record until it is packed.
 - **A Box is data.** Text goes into XML escaped, and what XML 1.0 does not allow is left out.
 - **The audience has no place** in DataCite or in Dublin Core's fifteen elements: it is in `fields` and in the crate.
+- **A gap stays a gap in the draft.** DataCite's XML must name a creator and a publisher, so it says `:unkn`; a draft
+  may lack them, and the repository's form then asks the librarian.
 
 ## 7. Milestones
 

@@ -177,7 +177,7 @@ def catalogue_record(args):
     if args.form:
         made = record.FORMS[args.form](box, doi)
         if made is None:
-            raise LookupError("a DataCite record names the year the Box was sent: pack the Box first (box-cli pack)")
+            raise LookupError("this record names the day the Box was sent: pack the Box first (box-cli pack)")
         sys.stdout.write(made.decode("utf-8"))
         return 0
     found = record.fields(box, doi)
@@ -418,7 +418,8 @@ def main(argv=None):
                                            "the Box it came from; or that record as a file")
     p.add_argument("box"), p.add_argument("--doi", help="the DOI the repository gave or reserved")
     p.add_argument("--as", dest="form", choices=sorted(record.FORMS),
-                   help="the record itself to standard output: datacite is DataCite XML, dc Dublin Core as OAI-PMH gives it")
+                   help="the record itself to standard output: datacite is DataCite XML, dc Dublin Core as OAI-PMH gives "
+                        "it, inveniordm the draft Zenodo and other InvenioRDM repositories take")
     p.add_argument("--json", action="store_true"), p.set_defaults(run=catalogue_record)
     p = commands.add_parser("viewer", help="write the standalone Box viewer (index.html and its files) into DIR")
     p.add_argument("dir"), p.set_defaults(run=viewer)
