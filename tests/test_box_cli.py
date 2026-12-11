@@ -69,7 +69,10 @@ class BoxCliTests(unittest.TestCase):
         # Plan 6.3's 56; how its items came in (the app and the action, every item says Souvenance); the three words'
         # other ends as properties of their own; Padua's reach in metres; the Souvenance profile; the Box id; the 12
         # standard terms the crate points to (RO-Crate at RECOMMENDED, Design/Interop.md I1); box-cli and its export (C8).
-        self.assertEqual((len(graph) - len(own), len(own)), (78, len(jsonld.OWN)))
+        # And what a catalogue asks, when the sample says it: an entity a subject, its audience, a level and their scale.
+        said = box_module.catalogue(Box(SAMPLE).memory)
+        asked = len(said.get("subjects", [])) + ("audience" in said) + len(said.get("level", [])) + ("level" in said)
+        self.assertEqual((len(graph) - len(own) - asked, len(own)), (78, len(jsonld.OWN)))
         root = graph[1]
         mentioned = {m["@id"] for m in (root["mentions"] if isinstance(root["mentions"], list) else [root["mentions"]])}
         pointed = {r for e in graph for k, v in e.items() if k != "@id" for r in references({k: v})}
@@ -361,6 +364,66 @@ class BoxCliTests(unittest.TestCase):
                     line["to"] = ids[target]
                 f.write(json.dumps(line) + "\n")
         return top, ids
+
+    def test_what_a_catalogue_asks_is_on_the_root(self):
+        """The six catalogue members of memory.json (Format.md §2, §10) in schema.org's words on the crate's root, with
+        the subjects as keywords too, the day of export as the version, the cited links as references and the
+        license's SPDX identifier: what a repository's deposit tool reads."""
+        note = lambda i, **more: {"id": i, "type": "note", "title": i, **more}
+        link = lambda i, url: {"id": i, "type": "link", "title": i, "originalURL": url}
+        files = {"a.md": "", "a.md.meta.json": note("A1"),
+                 "s.md": "", "s.md.meta.json": link("C1", "https://example.org/source"),
+                 "t.md": "", "t.md.meta.json": link("C2", "https://example.org/not-cited"),
+                 "u.md": "", "u.md.meta.json": note("C3"),
+                 "relations.jsonl": "\n".join(json.dumps(r) for r in (
+                     {"id": "R1", "from": "A1", "to": "C1", "type": "cites"},
+                     {"id": "R2", "from": "C3", "to": "A1", "type": "is_source_for"}))}
+        said = {"summary": " The moons of Jupiter, for a class. ", "language": "en-GB", "audience": "Lower secondary school",
+                "subjects": [{"name": "Jupiter", "iri": "http://www.wikidata.org/entity/Q319"}, "Moons", {"name": "Moons"}],
+                "level": [3, 2, 2], "kind": "course"}
+        memory = {"id": "B0", "name": "Box", "exportedAt": "2026-12-11T08:30:00+01:00",
+                  "license": "https://creativecommons.org/licenses/by-sa/4.0/", **said}
+        box = Box(self.box({**files, "memory.json": memory}))
+        self.assertEqual(box_module.catalogue(box.memory),
+                         {"summary": "The moons of Jupiter, for a class.", "language": "en-GB",
+                          "subjects": [{"name": "Jupiter", "iri": "http://www.wikidata.org/entity/Q319"}, {"name": "Moons"}],
+                          "audience": "Lower secondary school", "level": [2, 3], "kind": "course"})
+        self.assertEqual(self.rules(box.path), [], "a subject as a string and a level said twice read")
+        graph = {e["@id"]: e for e in json.loads(jsonld.export(box))["@graph"]}
+        root = graph["./"]
+        self.assertEqual(root["description"], "The moons of Jupiter, for a class.")
+        self.assertEqual((root["version"], root["inLanguage"], root["learningResourceType"]), ("2026-12-11", "en-GB", "course"))
+        self.assertEqual(root["about"], [{"@id": "http://www.wikidata.org/entity/Q319"}, {"@id": "#subject-2"}])
+        self.assertEqual(root["keywords"], ["Jupiter", "Moons"], "the names a deposit tool reads")
+        self.assertEqual(graph["http://www.wikidata.org/entity/Q319"], {"@id": "http://www.wikidata.org/entity/Q319", "@type": "Thing", "name": "Jupiter"})
+        self.assertEqual(graph[root["audience"]["@id"]]["audienceType"], "Lower secondary school")
+        self.assertEqual(root["educationalLevel"], [{"@id": "#isced-2"}, {"@id": "#isced-3"}])
+        self.assertEqual((graph["#isced-3"]["name"], graph["#isced-3"]["termCode"], graph["#isced-3"]["inDefinedTermSet"]),
+                         ("Upper secondary education", "3", {"@id": "#isced-2011"}))
+        self.assertEqual(graph["#isced-2011"]["name"], "ISCED 2011")
+        # A reference is a link with an address that an item cites or has as its source: not every link, not a note.
+        self.assertEqual(root["citation"], {"@id": "urn:uuid:c1"})
+        self.assertEqual(graph["https://creativecommons.org/licenses/by-sa/4.0/"]["identifier"], "https://spdx.org/licenses/CC-BY-SA-4.0")
+        # Every term is schema.org's: the crate's context has them all, and the Box needs no vocabulary of its own for them.
+        with open(os.path.join(HERE, "ro-crate-1.3-context.jsonld"), encoding="utf-8") as f:
+            context = json.load(f)["@context"]
+        for term in ("version", "inLanguage", "about", "keywords", "audience", "audienceType", "educationalLevel", "learningResourceType",
+                     "citation", "identifier", "termCode", "inDefinedTermSet", "Audience", "DefinedTerm", "DefinedTermSet", "Thing"):
+            self.assertEqual(context.get(term), "http://schema.org/" + term, term)
+
+        # Without them the root is as before, but for the version; what does not read is left out, the rest stays.
+        shutil.rmtree(box.path)
+        plain_box = Box(self.box({**files, "memory.json": {"id": "B0", "name": "Box"}}))
+        root = {e["@id"]: e for e in json.loads(jsonld.export(plain_box))["@graph"]}["./"]
+        self.assertEqual(root["description"], "A Souvenance Box with 4 items and 2 relations.")
+        for key in ("version", "inLanguage", "about", "keywords", "audience", "educationalLevel", "learningResourceType"):
+            self.assertNotIn(key, root)
+        self.assertEqual(box_module.catalogue({"language": "Dutch, mostly", "level": [2, 9, "3", True], "kind": "novel", "summary": " ",
+                                               "subjects": [{"iri": "http://example.org/x"}, {"name": "A", "iri": "not an address"}, 3]}),
+                         {"subjects": [{"name": "A"}], "level": [2]})
+        self.assertEqual(box_module.catalogue({"level": 6}), {"level": [6]}, "one level alone is a level")
+        code, out = self.run_quiet("info", "../box-fixtures/mem/Apollo Moon flights.mem")
+        self.assertIn("level:         2 Lower secondary education", out)
 
     def test_show_says_a_rule_and_its_sentences(self):
         """The look-up `show` (ask.py) says a class's definition, conditions and quantified relations in words, and
@@ -709,6 +772,7 @@ class BoxCliTests(unittest.TestCase):
             "W08": {"a.md": ""},
             "W09": {**two, "a.md.meta.json": note("A1", properties={"p": [1, 2]}),
                     "relation-labels.json": [{"id": "P1", "label": "p", "value": "integer"}]},
+            "W12": {**two, "memory.json": {"id": "B0", "name": "Box", "kind": "novel"}},
         }
         more = [  # the other ways a rule can fail
             ("E02", {"a.md": "", "a.md.meta.json": "{"}),
@@ -718,6 +782,10 @@ class BoxCliTests(unittest.TestCase):
             ("W06", {**two, "a.md.meta.json": note("A1", schemaVersion=7)}),
             ("W03", {**two, "a.md.meta.json": note("A1", properties={"p": [1, "two"]}),
                      "relation-labels.json": [{"id": "P1", "label": "p", "value": "integer", "many": True}]}),
+            ("W12", {**two, "memory.json": {"id": "B0", "name": "Box", "level": [2, 9]}}),
+            ("W12", {**two, "memory.json": {"id": "B0", "name": "Box", "language": "Dutch, mostly"}}),
+            ("W12", {**two, "memory.json": {"id": "B0", "name": "Box", "subjects": [{"iri": "http://example.org/x"}]}}),
+            ("W12", {**two, "memory.json": {"id": "B0", "name": "Box", "summary": 3}}),
         ]
         for rule, files in list(cases.items()) + more:
             with self.subTest(rule):

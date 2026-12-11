@@ -5,7 +5,7 @@ import re
 
 from . import __version__, classify
 from .classify import QUANTIFIERS, quantifier
-from .box import READS, STUBS, place as place_of, plain, reads, several, types, uid
+from .box import ISCED, catalogue, READS, STUBS, place as place_of, plain, reads, several, types, uid
 
 NS = "https://w3id.org/souvenance/ns#"
 RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
@@ -23,6 +23,12 @@ LICENSES = {
     "https://creativecommons.org/publicdomain/zero/1.0/": ("CC0 1.0 Universal", "CC0 1.0: no rights reserved"),
     "https://creativecommons.org/publicdomain/mark/1.0/": ("Public Domain Mark 1.0", "Free of known copyright restrictions"),
 }
+# A license's SPDX identifier, as its page at spdx.org: what a repository takes a license by.
+SPDX = {"https://creativecommons.org/licenses/by/4.0/": "CC-BY-4.0", "https://creativecommons.org/licenses/by-sa/4.0/": "CC-BY-SA-4.0",
+        "https://creativecommons.org/licenses/by-nc/4.0/": "CC-BY-NC-4.0", "https://creativecommons.org/licenses/by-nc-sa/4.0/": "CC-BY-NC-SA-4.0",
+        "https://creativecommons.org/publicdomain/zero/1.0/": "CC0-1.0"}
+ISCED_2011 = "https://uis.unesco.org/sites/default/files/documents/international-standard-classification-of-education-isced-2011-en.pdf"
+
 # Standard terms the crate points to, described in it as RO-Crate asks: a namespace's terms are properties, XML Schema's
 # are datatypes. An IRI elsewhere (a Wikidata item) is left to its own site.
 # Each with its schema.org type too, as RO-Crate wants one on every entity.
@@ -531,14 +537,45 @@ def graph(box):
                   "value": urn(memory["id"])} if memory.get("id") else None
     add(root, "identifier", ref("#identifier") if identifier else None)
     add(root, "name", memory.get("name") or box.root_name)
-    add(root, "description", f"A Souvenance Box with {len(box.items)} items and {len(box.relations)} relations.")
+    # What a catalogue asks of the Box, as its author says it (Format.md §2): in schema.org's words, so a repository's
+    # tools read them. The summary is the description; without one, what the Box holds.
+    said = catalogue(memory)
+    add(root, "description", said.get("summary") or f"A Souvenance Box with {len(box.items)} items and {len(box.relations)} relations.")
     add(root, "datePublished", memory.get("exportedAt"))
+    # The Box as it was sent on a day is a version of it: the day, as a catalogue words a version.
+    day = re.match(r"\d{4}-\d{2}-\d{2}", str(memory.get("exportedAt") or ""))
+    add(root, "version", day.group() if day else None)
+    add(root, "inLanguage", said.get("language"))
+    described_so = []
+    for n, subject in enumerate(said.get("subjects", []), 1):
+        e = {"@id": subject.get("iri") or f"#subject-{n}", "@type": "Thing", "name": subject["name"]}
+        if not any(x["@id"] == e["@id"] for x in described_so):
+            described_so.append(e)
+    add(root, "about", one([ref(e["@id"]) for e in described_so]))
+    # The subjects' names as keywords too: what a deposit tool reads (rocrate-inveniordm), `about` it does not.
+    add(root, "keywords", one([subject["name"] for subject in said.get("subjects", [])]))
+    if said.get("audience"):
+        described_so.append({"@id": "#audience", "@type": "Audience", "name": said["audience"], "audienceType": said["audience"]})
+        add(root, "audience", ref("#audience"))
+    if said.get("level"):
+        described_so.append({"@id": "#isced-2011", "@type": "DefinedTermSet", "name": "ISCED 2011", "url": ISCED_2011})
+    for level in said.get("level", []):
+        described_so.append({"@id": f"#isced-{level}", "@type": "DefinedTerm", "name": ISCED[level], "termCode": str(level),
+                             "inDefinedTermSet": ref("#isced-2011")})
+    add(root, "educationalLevel", one([ref(f"#isced-{level}") for level in said.get("level", [])]))
+    add(root, "learningResourceType", said.get("kind"))
+    # What the Box rests on: the links its items cite or have as their source, as the root's references.
+    sources = {uid(r["to"]) for r in box.relations if r.get("to") and "cites" in types(r)} \
+        | {uid(r["from"]) for r in box.relations if "is_source_for" in types(r)}
+    add(root, "citation", one([ref(urn(i)) for i in sorted(sources)
+                               if i in box.items and box.items[i]["meta"]["type"] == "link" and link_url(box, box.items[i])]))
     license = memory.get("license")
     licensed = None
     if re.match(r"https?://", str(license)):
         name, description = LICENSES.get(license, (license, None))
         licensed = {"@id": license, "@type": "CreativeWork", "name": name}
         add(licensed, "description", description)
+        add(licensed, "identifier", "https://spdx.org/licenses/" + SPDX[license] if license in SPDX else None)
         add(root, "license", ref(license))
     elif license:
         add(root, "license", license)
@@ -709,7 +746,7 @@ def graph(box):
     # RO-Crate asks that the root mention each action.
     # RO-Crate asks that the profile the root conforms to is described in the crate.
     profile = {"@id": PROFILE, "@type": ["CreativeWork", "Profile"], "name": "Souvenance Box", "version": PROFILE_VERSION}
-    extras = [e for e in (identifier, licensed, contact, organisation) if e]
+    extras = [e for e in (identifier, licensed, contact, organisation) if e] + described_so
     entities = [descriptor, root, profile] + extras + ([author] if author else []) + by_id(definitions()) + by_id(sets.values()) + by_id(words + inverses) + by_id(items.values()) + by_id(stated) + by_id(geos) + by_id(values) + by_id(relations) + lists + by_id(files) + made
     return described(entities, root)
 

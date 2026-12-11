@@ -142,6 +142,14 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
   as a look-up (one `chain` for both), and says of a step that is a quantified relation that it is the model's claim.
   Both take an item's title or id. A name that is no title and fits several items is not guessed at: the hint names
   them. They are box-cli's own, not Ask's. Not yet in a release: `mcp` in 0.1.4 has six tools.
+- What a catalogue asks of a Box (Bas, 2026-12-11; Souvenance `Design/Librarians.md`, Format.md §2 and §10): six
+  optional members of `memory.json`, `summary`, `language`, `subjects`, `audience`, `level` (ISCED 2011) and `kind`,
+  read by `box.catalogue`, shown by `info`, checked by W12, and said on the crate's root in schema.org's words (6.3).
+  The root also has a `version` (the day of export), `citation` (the links the Box cites) and the subjects as
+  `keywords`, and a known license its SPDX `identifier`. None needs a term of the Box's own, and all are optional, so
+  the vocabulary and the profile version stay. Run on the Apollo fixture, rocrate-inveniordm 2.2.0 now fills the
+  description, subjects, language, version and the license's link; it reads no references, audience, level or kind.
+  The preview, the SQL and the Cypher do not say them yet. The app's port (`ROCrate.swift`) must give the same root.
 
 ## 0. How to use this plan
 
@@ -283,6 +291,7 @@ Warnings (exit 1 only with `--strict`):
 | W09 | A property has several values (a list) and its row does not say `many`. |
 | W10 | A `choice` property has a value that is not one of its row's `choices`. |
 | W11 | An item has a `functional` ("only one") relation to more than one other. |
+| W12 | A catalogue member of `memory.json` (`summary`, `language`, `subjects`, `audience`, `level`, `kind`) is there and does not read as Format.md §2 says, or a part of it does not. |
 
 ### 4.4 The HTML preview
 
@@ -454,9 +463,17 @@ General form:
 | `@type` | `Dataset`, with `conformsTo` the Souvenance profile, `https://w3id.org/souvenance/profile/1.0`, described in the crate as a `Profile` (Bas, 2026-11-26; was the own class `Box`) |
 | `identifier` | `#identifier`, a `PropertyValue`: `propertyID` RFC 9562, `value` `urn:uuid:` + `memory.json` id |
 | `name` | `memory.json` name |
-| `description` | "A Souvenance Box with N items and M relations." |
+| `description` | `memory.json` summary; without one, "A Souvenance Box with N items and M relations." |
 | `datePublished` | `exportedAt` |
-| `license` | `memory.json` license: a reference when it is a URL, else the text; none is `#all-rights-reserved` (all rights reserved, Format.md §2) |
+| `version` | the day of `exportedAt`, `2026-11-11`: the Box as it was sent that day (Bas, 2026-12-11) |
+| `inLanguage` | `memory.json` language, a BCP 47 tag |
+| `about` | `memory.json` subjects: a `Thing` each with its `name`, its `@id` the subject's `iri` or `#subject-<n>` |
+| `keywords` | the subjects' names again, as text: a deposit tool (rocrate-inveniordm) reads these and not `about` (Bas, 2026-12-11) |
+| `audience` | `#audience`, an `Audience` whose `name` and `audienceType` are `memory.json` audience |
+| `educationalLevel` | `memory.json` level: a `DefinedTerm` each, `#isced-<n>`, with the stage's `name`, `termCode` the number, `inDefinedTermSet` `#isced-2011` |
+| `learningResourceType` | `memory.json` kind |
+| `citation` | the link items with an address that an item `cites` or that are the source for one: the Box's references |
+| `license` | `memory.json` license: a reference when it is a URL, else the text; none is `#all-rights-reserved` (all rights reserved, Format.md §2). A license with an SPDX identifier says it, `identifier` `https://spdx.org/licenses/CC-BY-4.0` (Bas, 2026-12-11) |
 | `author` | the sender, when `memory.json` has `madeBy`, `email` or `orcid`: a `Person` with `name` and `email`, its `@id` the ORCID iD or `#author` (Bas, 2026-11-26; was the own term `madeBy`) |
 | `schemaVersion` | highest `schemaVersion` in the Box (was the own term `formatVersion`) |
 | `contentDigest` | see 6.5 |
