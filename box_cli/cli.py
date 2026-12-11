@@ -11,9 +11,9 @@ import time
 import zipfile
 from urllib.parse import quote
 
-from . import cypher, diff, html, jsonld, mcp, record, sqlite, validate
+from . import cypher, diff, html, jsonld, mcp, record, site, sqlite, validate
 from .ask import chain
-from .box import EXPORT, ISCED, Box, BoxError, catalogue, entry_name, limits, uid
+from .box import EXPORT, ISCED, Box, BoxError, boxes, catalogue, entry_name, limits, uid
 
 IMAGES = (".jpg", ".jpeg", ".png", ".heic", ".gif", ".webp")
 WIDTH = 80      # plain output fits 80 columns (UC4); --json is never shortened
@@ -321,29 +321,75 @@ def web(args):
     # Never into what is there: a file taken out of the Box would stay online.
     if os.path.exists(args.dir) and (not os.path.isdir(args.dir) or os.listdir(args.dir)):
         raise LookupError(f"{args.dir}: not an empty folder")
+    publish(box, args.dir, address)
+    email = " and the sender's email address" if box.memory.get("email") else ""
+    print(f"box-cli: everything in {args.dir}{email} is public once uploaded to {address}", file=sys.stderr)
+    return 0
+
+
+def publish(box, folder, address):
+    """A Box into an empty folder at its web address: its files, a fresh export, the .mem, its catalogue records, and
+    a page that says to readers, reference managers and harvesters what it is (site.signposting, Librarians.md 6)."""
     if box.memory.get("address") != address:
         box.memory["address"] = address       # travels with the Box, so whoever receives it names its things the same
         box.changed["memory.json"] = (json.dumps(box.memory, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     warn_heic(box)
     made = exported(box)
-    os.makedirs(args.dir, exist_ok=True)
+    os.makedirs(folder, exist_ok=True)
     mem = box.root_name + ".mem"
-    write_zip(box, os.path.join(args.dir, mem), box.root_name + "/", made)       # first: it checks the limits
+    write_zip(box, os.path.join(folder, mem), box.root_name + "/", made)       # first: it checks the limits
+    described = site.records(box)
     if "index.html" in made:
-        # Where a program that follows a name finds the data.
+        # Where a program that follows a name finds the data, and how a reader cites it.
         links = (f'<link rel="alternate" type="application/ld+json" href="{EXPORT[0]}">\n'
-                 f'<link rel="alternate" type="application/zip" href="{quote(mem)}">\n</head>')
+                 f'<link rel="alternate" type="application/zip" href="{quote(mem)}">\n'
+                 + site.signposting(box, address, quote(mem), described) + "</head>")
         made["index.html"] = made["index.html"].replace(b"</head>", links.encode("utf-8"), 1)
+        made["index.html"] = made["index.html"].replace(b"</body>", (site.cite_footer(box, address) + "</body>").encode("utf-8"), 1)
     else:
         print("box-cli: warning: the Box has an index.html of its own: a name opens that page, not the viewer", file=sys.stderr)
     files = {name: box.read(name) for name in box.names if not derived(box, name)}
-    for name, data in {**files, **made}.items():
-        path = os.path.join(args.dir, *name.split("/"))
+    # A record is the Box's own file when it has one of that name: the Box wins, as with index.html.
+    for name, data in {**{n: d for n, d in described.items() if n not in files}, **files, **made}.items():
+        path = os.path.join(folder, *name.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "wb") as f:
             f.write(data)
-    email = " and the sender's email address" if box.memory.get("email") else ""
-    print(f"box-cli: everything in {args.dir}{email} is public once uploaded to {address}", file=sys.stderr)
+
+
+def catalogue_site(args):
+    """A folder of Boxes as a catalogue to put on a web server, without a backend (Librarians.md, piece 8): each Box
+    in a folder of its own at its address, a page that lists and searches them, a sitemap, and with --email an OAI-PMH
+    static repository."""
+    address = jsonld.address_of(args.address)
+    if not address:
+        raise LookupError(f"not a web address: {args.address}")
+    if os.path.exists(args.dir) and (not os.path.isdir(args.dir) or os.listdir(args.dir)):
+        raise LookupError(f"{args.dir}: not an empty folder")
+    taken, entries, published = set(), [], []
+    for path in boxes(args.boxes):
+        box = Box(path)
+        if "memory.json" not in box.names:
+            print(f"box-cli: {path}: no memory.json, left out", file=sys.stderr)
+            continue
+        name = site.slug(box.memory.get("name") or box.root_name, taken)
+        publish(box, os.path.join(args.dir, name), address + name + "/")
+        box.memory["address"] = address + name + "/"
+        entries.append(site.summary(box, name))
+        published.append((box, name))
+    if not entries:
+        raise LookupError(f"{args.boxes}: no Box to publish")
+    title = args.name or "Boxes"
+    made = {"index.html": site.index(entries, title, address), "catalogue.js": site.SCRIPT, "catalogue.css": site.STYLE,
+            "sitemap.xml": site.sitemap(address, [e["slug"] for e in entries]),
+            "catalogue.json": (json.dumps(entries, ensure_ascii=False, indent=2) + "\n").encode("utf-8")}
+    if args.email:
+        made["oai.xml"] = site.oai_static(published, title, address, args.email, args.gateway)
+    for name, data in made.items():
+        with open(os.path.join(args.dir, name), "wb") as f:
+            f.write(data)
+    print(f"box-cli: {len(entries)} Boxes in {args.dir}, public once uploaded to {address}"
+          + ("" if args.email else "; with --email, also an OAI-PMH static repository (oai.xml)"), file=sys.stderr)
     return 0
 
 
@@ -374,7 +420,8 @@ def viewer(args):
     """The standalone viewer: a page that opens any Box dropped on it, for a website or a folder of one's own."""
     os.makedirs(args.dir, exist_ok=True)
     files = importlib.resources.files("box_cli") / "viewer"
-    for name in ("index.html",) + html.VIEWER_FILES:
+    # And the librarian's desk beside it (desk.html): a catalogue record from a dropped Box.
+    for name in ("index.html",) + html.VIEWER_FILES + ("desk.html", "desk.css", "desk.js", "record.js"):
         with open(os.path.join(args.dir, name), "wb") as f:
             f.write((files / name).read_bytes())
     print(os.path.join(args.dir, "index.html"))
@@ -439,6 +486,15 @@ def main(argv=None):
     p.add_argument("--address", metavar="URL", help="where the folder will be, e.g. https://example.org/boxes/apollo/; "
                                                     "without it the Box's own")
     p.set_defaults(run=web)
+    p = commands.add_parser("catalogue", help="write a folder of Boxes as a catalogue to put on a web server: each Box "
+                                              "at its address, a page that searches them, a sitemap and an OAI-PMH "
+                                              "static repository")
+    p.add_argument("boxes", metavar="boxes-dir"), p.add_argument("dir", help="a new or empty folder")
+    p.add_argument("--address", metavar="URL", required=True, help="where the folder will be, e.g. https://example.org/boxes/")
+    p.add_argument("--name", help="the catalogue's name, e.g. the library's")
+    p.add_argument("--email", help="whom a harvester writes to; with it, oai.xml")
+    p.add_argument("--gateway", metavar="URL", help="the OAI-PMH static repository gateway the library uses")
+    p.set_defaults(run=catalogue_site)
     p = commands.add_parser("mcp", help="an MCP server on standard input and output over a .mem, a Box folder or a "
                                         "folder of them: Claude looks up in the Boxes (model, members, ranking, "
                                         "value, related, search, show, path)")

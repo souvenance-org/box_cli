@@ -53,6 +53,14 @@ field. `--as datacite` writes that record as DataCite XML, `--as dc` as Dublin C
 catalogues of learning material, `--as inveniordm` as the draft Zenodo and other InvenioRDM repositories take; `--doi`
 adds the DOI the repository gave.
 
+For a library: `box-cli viewer DIR` also writes `desk.html`, the librarian's desk: drop a Box on it and get an intake
+report, the same record as `box-cli record` (DataCite, InvenioRDM, IEEE LOM, Dublin Core), with what the Box does not
+say to fill in, and a link that opens the Box for readers. It reads the Box in the browser and sends it nowhere.
+`box-cli web` now puts the records beside the Box's page and Signposting links, citation meta tags and a citation on
+it. `box-cli catalogue boxes/ out --address https://example.org/boxes/ --name "My library" --email me@example.org`
+makes a folder of Boxes into a catalogue for any web server: each Box at its address, a page that lists and searches
+them with a schema.org DataCatalog in it, a sitemap, and an OAI-PMH static repository (`oai.xml`) for a harvester.
+
 Without installing: `python3 -m box_cli …` from this folder. Tests: `python3 -m unittest discover tests`.
 
 Compare two exports after parsing: `python3 tools/compare_jsonld.py a.json b.json`. The expected exports in
