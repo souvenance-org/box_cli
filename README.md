@@ -57,3 +57,5 @@ Check the exports with a JSON-LD processor (pyld), the RO-Crate 1.3 validator an
 The plan is `box-cli-plan.md`, the terms `vocabulary.md` and `context.jsonld`.
 
 MIT, see `LICENSE`.
+
+More for developers: <https://sunshine-it.eu/souvenance/developers/>
