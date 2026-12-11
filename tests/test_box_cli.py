@@ -651,7 +651,7 @@ class BoxCliTests(unittest.TestCase):
             with self.subTest(script), open(script, "rb") as f:
                 self.assertEqual(f.read(), made)
             # The catalogue records too, byte for byte, without a DOI: any port of record.py is held to them.
-            for form, ending in (("datacite", ".datacite.xml"), ("dc", ".oai_dc.xml")):
+            for form, ending in (("datacite", ".datacite.xml"), ("dc", ".oai_dc.xml"), ("inveniordm", ".inveniordm.json")):
                 written = os.path.join(SIBLINGS, "box-fixtures/expected", name.replace(".ro-crate-metadata.json", ending))
                 made = record.FORMS[form](Box(path))
                 if os.environ.get("UPDATE_FIXTURES"):
@@ -707,6 +707,23 @@ class BoxCliTests(unittest.TestCase):
         self.assertTrue({e.tag.split("}")[1] for e in dc} <= fifteen)
         self.assertEqual([e.text for e in dc if e.tag.endswith("}identifier")],
                          ["https://doi.org/10.5072/zenodo.1", "urn:uuid:b0", "https://example.org/boxes/a/"])
+        # InvenioRDM's draft (Zenodo): a person by the name as written, ids without their address, the language by its
+        # three letters, a known license by its id, a summary that stays text in a field read as HTML.
+        draft = json.loads(record.inveniordm(box, "10.5072/zenodo.1"))
+        self.assertEqual(sorted(draft), ["access", "files", "metadata"], "the DOI is the repository's own")
+        told = draft["metadata"]
+        self.assertEqual(told["creators"], [{"person_or_org": {"type": "personal", "family_name": "<script>alert(1)</script>",
+                                                               "identifiers": [{"scheme": "orcid", "identifier": "0000-0002-1825-0097"}]},
+                                             "affiliations": [{"id": "04aj4c181", "name": "A&B"}]}])
+        self.assertEqual((told["title"], told["description"]), ('A <b>"Box"</b> &  more', "x &amp; y &lt; z"))
+        self.assertEqual((told["languages"], told["rights"], told["resource_type"], told["publication_date"]),
+                         ([{"id": "eng"}], [{"id": "cc-by-sa-4.0"}], {"id": "dataset"}, "2026-12-11"))
+        self.assertEqual([s["subject"] for s in told["subjects"]],
+                         ["Jupiter", "Moons", "Lower secondary education", "Upper secondary education"])
+        self.assertEqual(told["identifiers"], [{"identifier": "urn:uuid:b0", "scheme": "urn"},
+                                               {"identifier": "https://example.org/boxes/a/", "scheme": "url"}])
+        self.assertEqual(told["related_identifiers"], [{"identifier": "https://example.org/source?a=1&b=2", "scheme": "url",
+                                                        "relation_type": {"id": "references"}}])
         # The command: the DOI as people paste it.
         code, out = self.run_quiet("record", box.path, "--doi", "https://doi.org/10.5072/zenodo.1", "--json")
         self.assertEqual((code, json.loads(out)[0]["value"]), (0, "10.5072/zenodo.1"))
@@ -721,13 +738,20 @@ class BoxCliTests(unittest.TestCase):
         self.assertEqual((text("d:identifier"), text("d:creators/d:creator/d:creatorName"), text("d:publisher")),
                          ([":tba"], [":unkn"], [":unkn"]))
         self.assertEqual(text("d:rightsList/d:rights"), ["All rights reserved"])
+        told = json.loads(record.inveniordm(bare))["metadata"]
+        self.assertEqual(sorted(told), ["identifiers", "publication_date", "related_identifiers", "resource_type", "rights", "title", "version"],
+                         "what the Box does not say is left for the form, not filled with a word for unknown")
+        self.assertEqual(told["rights"], [{"title": {"en": "All rights reserved"}}])
+        self.assertEqual((record.ISO_639_3["nl"], record.ISO_639_3["de"], len(record.ISO_639_3)), ("nld", "deu", 184))
         for form in record.FORMS:
             for path in [SAMPLE] + APP_MADE:
-                ET.fromstring(record.FORMS[form](Box(path)))
-        # A Box never sent has no year, and so no DataCite record.
+                (json.loads if form == "inveniordm" else ET.fromstring)(record.FORMS[form](Box(path)))
+        # A Box never sent has no date, and so no DataCite record and no draft.
         unsent = self.box({**files, "memory.json": {"id": "B0", "name": "Box"}})
         self.assertIsNone(record.datacite(Box(unsent)))
+        self.assertIsNone(record.inveniordm(Box(unsent)))
         self.assertEqual(self.run_quiet("record", unsent, "--as", "datacite")[0], 2)
+        self.assertEqual(self.run_quiet("record", unsent, "--as", "inveniordm")[0], 2)
         self.assertEqual(self.run_quiet("record", unsent, "--as", "dc")[0], 0)
 
     def test_compare_jsonld_matches_by_id_and_ignores_order(self):

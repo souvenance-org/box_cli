@@ -1,7 +1,9 @@
 """A catalogue record from a Box (Souvenance Design/Librarians.md, piece 3): what a repository's form asks, each field
-with the part of the Box it came from, and that record as DataCite XML and as Dublin Core for OAI-PMH. Pure and
+with the part of the Box it came from, and that record as DataCite XML, as Dublin Core for OAI-PMH and as the draft
+InvenioRDM's interface takes (Zenodo). Pure and
 deterministic, as the exports: no clock, no environment, no file but through the Box. What the Box does not say is an
 empty field, never a guess."""
+import json
 import re
 
 from .box import ISCED, catalogue, types, uid
@@ -13,6 +15,21 @@ OAI_DC = "http://www.openarchives.org/OAI/2.0/oai_dc/"
 # DataCite's standard values for what is not known (its documentation, appendix 3): a mandatory property is never left out.
 TO_BE_ASSIGNED, UNKNOWN = ":tba", ":unkn"
 DOI = r"10\.\d{4,9}/\S+"
+# A language's two-letter code to the three-letter one InvenioRDM names it by: from its own list of languages
+# (invenio-rdm-records, fixtures/data/vocabularies/languages.yaml, the entries with an alpha_2).
+ISO_639_3 = dict(pair.split(":") for pair in (
+    "aa:aar ab:abk ae:ave af:afr ak:aka am:amh an:arg ar:ara as:asm av:ava ay:aym az:aze ba:bak be:bel bg:bul bi:bis "
+    "bm:bam bn:ben bo:bod br:bre bs:bos ca:cat ce:che ch:cha co:cos cr:cre cs:ces cu:chu cv:chv cy:cym da:dan de:deu "
+    "dv:div dz:dzo ee:ewe el:ell en:eng eo:epo es:spa et:est eu:eus fa:fas ff:ful fi:fin fj:fij fo:fao fr:fra fy:fry "
+    "ga:gle gd:gla gl:glg gn:grn gu:guj gv:glv ha:hau he:heb hi:hin ho:hmo hr:hrv ht:hat hu:hun hy:hye hz:her ia:ina "
+    "id:ind ie:ile ig:ibo ii:iii ik:ipk io:ido is:isl it:ita iu:iku ja:jpn jv:jav ka:kat kg:kon ki:kik kj:kua kk:kaz "
+    "kl:kal km:khm kn:kan ko:kor kr:kau ks:kas ku:kur kv:kom kw:cor ky:kir la:lat lb:ltz lg:lug li:lim ln:lin lo:lao "
+    "lt:lit lu:lub lv:lav mg:mlg mh:mah mi:mri mk:mkd ml:mal mn:mon mr:mar ms:msa mt:mlt my:mya na:nau nb:nob nd:nde "
+    "ne:nep ng:ndo nl:nld nn:nno no:nor nr:nbl nv:nav ny:nya oc:oci oj:oji om:orm or:ori os:oss pa:pan pi:pli pl:pol "
+    "ps:pus pt:por qu:que rm:roh rn:run ro:ron ru:rus rw:kin sa:san sc:srd sd:snd se:sme sg:sag sh:hbs si:sin sk:slk "
+    "sl:slv sm:smo sn:sna so:som sq:sqi sr:srp ss:ssw st:sot su:sun sv:swe sw:swa ta:tam te:tel tg:tgk th:tha ti:tir "
+    "tk:tuk tl:tgl tn:tsn to:ton tr:tur ts:tso tt:tat tw:twi ty:tah ug:uig uk:ukr ur:urd uz:uzb ve:ven vi:vie vo:vol "
+    "wa:wln wo:wol xh:xho yi:yid yo:yor za:zha zh:zho zu:zul ").split())
 
 
 def fields(box, doi=None):
@@ -77,10 +94,14 @@ def fields(box, doi=None):
     return found
 
 
+def clean(text):
+    """Text without what XML 1.0 does not allow (control characters, half pairs): no record carries those."""
+    return re.sub("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]", "", str(text))
+
+
 def x(text):
-    """Text for XML: what XML 1.0 does not allow is left out, what it reads as markup is escaped. A Box is data."""
-    text = re.sub("[^\t\n\r\x20-퟿-�\U00010000-\U0010ffff]", "", str(text))
-    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+    """Text for XML: cleaned, and what XML reads as markup escaped. A Box is data."""
+    return clean(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
 def element(name, text, **attributes):
@@ -161,4 +182,61 @@ def dublin_core(box, doi=None):
     return ("\n".join(lines + ["</oai_dc:dc>"]) + "\n").encode("utf-8")
 
 
-FORMS = {"datacite": datacite, "dc": dublin_core}
+def inveniordm(box, doi=None):
+    """The record as InvenioRDM's interface takes a draft (Zenodo and other repositories built on it): the body of
+    `POST /api/records`, and what `rocrate-inveniordm -d` reads. What the Box does not say is left out, for the
+    librarian to fill in the form: a draft is kept with its gaps, and is not published with them. The DOI is the
+    repository's own and not sent. A Box that was never sent has no date, and no record: None."""
+    def cleaned(value):
+        return clean(value) if isinstance(value, str) else [cleaned(v) for v in value] if isinstance(value, list) \
+            else {k: cleaned(v) for k, v in value.items()} if isinstance(value, dict) else value
+
+    r = {f["field"]: cleaned(f["value"]) for f in fields(box, doi)}
+    if not r["date"]:
+        return None
+    metadata = {"resource_type": {"id": "dataset"}, "title": r["title"], "publication_date": r["date"]}
+    creators = []
+    for creator in r["creators"] or []:
+        # A person, as the crate says. InvenioRDM asks a person's family name and shows it as the name when no given
+        # name is beside it: the name whole, as written, not split by guessing.
+        person = {"type": "personal", "family_name": creator["name"]}
+        if creator.get("orcid"):
+            person["identifiers"] = [{"scheme": "orcid", "identifier": creator["orcid"][len("https://orcid.org/"):]}]
+        made = {"person_or_org": person}
+        if creator.get("affiliation"):
+            # InvenioRDM names an organisation by the last part of its ROR ID.
+            made["affiliations"] = [{**({"id": creator["ror"][len("https://ror.org/"):]} if creator.get("ror") else {}),
+                                     "name": creator["affiliation"]}]
+        creators.append(made)
+    if creators:
+        metadata["creators"] = creators
+    if r["publisher"]:
+        metadata["publisher"] = r["publisher"]
+    if r["description"]:
+        # InvenioRDM reads a description as HTML: the summary is text, and stays text.
+        metadata["description"] = r["description"].replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    # Free keywords: InvenioRDM takes an address only for a subject of a vocabulary it holds. The stages of education
+    # by their ISCED names, as in the DataCite record.
+    subjects = [{"subject": s["name"]} for s in r["subjects"] or []] + [{"subject": level["name"]} for level in r["level"] or []]
+    if subjects:
+        metadata["subjects"] = subjects
+    first = (r["language"] or "").split("-")[0].lower()
+    language = ISO_639_3.get(first) or (first if first in ISO_639_3.values() else None)
+    if language:
+        metadata["languages"] = [{"id": language}]
+    other = [{"identifier": value, "scheme": scheme} for value, scheme in ((r["identifier"], "urn"), (r["address"], "url")) if value]
+    if other:
+        metadata["identifiers"] = other
+    if r["references"]:
+        metadata["related_identifiers"] = [{"identifier": ref["url"], "scheme": "url", "relation_type": {"id": "references"}}
+                                           for ref in r["references"]]
+    metadata["version"] = r["version"]
+    terms = r["license"]
+    # A license InvenioRDM knows goes by its id, the SPDX identifier in small letters; another by its name and address.
+    metadata["rights"] = [{"id": terms["spdx"].lower()} if terms.get("spdx")
+                          else {"title": {"en": terms["name"]}, **({"link": terms["url"]} if terms.get("url") else {})}]
+    record = {"access": {"record": "public", "files": "public"}, "files": {"enabled": True}, "metadata": metadata}
+    return (json.dumps(record, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+FORMS = {"datacite": datacite, "dc": dublin_core, "inveniordm": inveniordm}

@@ -125,7 +125,8 @@ not say it, and nothing is guessed. `from` names the part of the Box the value c
 | `identifier` | The Box's id as `urn:uuid:` |
 | `address` | Where the Box is on the web, when it carries an address |
 
-`--as datacite` and `--as dc` write the record itself, as XML, and take no `--json`.
+`--as datacite` and `--as dc` write the record itself as XML, `--as inveniordm` as the JSON an InvenioRDM repository
+(Zenodo) takes as a draft; none takes `--json`.
 
 ## `box-cli path <box> <a> <b> [--classes] --json`
 
