@@ -150,8 +150,9 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
   (the librarian's desk in JavaScript, the app in Swift). `tools/check_records.py` validates the DataCite records
   against DataCite's schemas, kernels 4.4 to 4.7. `inveniordm` writes the draft InvenioRDM's interface takes
   (Zenodo; `expected/<name>.inveniordm.json`, the same after parsing); the tool holds it to invenio-rdm-records' own
-  schema keys, vocabularies and identifier checks. No sandbox has accepted one yet: that takes a token of Bas's. Not
-  built: Dataverse's and DSpace's own forms, a learning-object scheme, DataCite JSON.
+  schema keys, vocabularies and identifier checks. Zenodo's sandbox took the Apollo fixture's as a draft (Bas,
+  2026-12-11): every field kept, and a creator, a publisher and a file asked for. A draft with a maker is not yet
+  tried there. Not built: Dataverse's and DSpace's own forms, a learning-object scheme, DataCite JSON.
 - What a catalogue asks of a Box (Bas, 2026-12-11; Souvenance `Design/Librarians.md`, Format.md §2 and §10): six
   optional members of `memory.json`, `summary`, `language`, `subjects`, `audience`, `level` (ISCED 2011) and `kind`,
   read by `box.catalogue`, shown by `info`, checked by W12, and said on the crate's root in schema.org's words (6.3).
@@ -681,7 +682,7 @@ The draft for InvenioRDM (`POST /api/records`; what `rocrate-inveniordm -d` read
 | `doi` | not sent: the repository's own |
 | `title`, `date`, `version` | `title`, `publication_date`, `version` |
 | `creators` | `creators`: a person, the name as written as `family_name` (InvenioRDM shows it as the name), the ORCID iD and the ROR ID without their address; left out without a maker |
-| `publisher` | `publisher`; left out without a maker, and the repository then names itself |
+| `publisher` | `publisher`; left out without a maker, and the form asks: Zenodo needs one to register a DOI |
 | `type`, `kind` | `resource_type` `dataset`; the kind has no place |
 | `description` | `description`, escaped: InvenioRDM reads it as HTML |
 | `subjects`, `level` | `subjects`, free keywords: the names, and each level's ISCED name. A subject's `iri` has no place |
