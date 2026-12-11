@@ -56,6 +56,8 @@ adds the DOI the repository gave.
 For a library: `box-cli viewer DIR` also writes `desk.html`, the librarian's desk: drop a Box on it and get an intake
 report, the same record as `box-cli record` (DataCite, InvenioRDM, IEEE LOM, Dublin Core), with what the Box does not
 say to fill in, and a link that opens the Box for readers. It reads the Box in the browser and sends it nowhere.
+The desk is also a repository of its own, [librarians-desk](https://github.com/souvenance-org/librarians-desk), and runs at
+<https://sunshine-it.eu/souvenance/viewer/desk.html>; guides per repository: <https://sunshine-it.eu/souvenance/librarians.html>.
 `box-cli web` now puts the records beside the Box's page and Signposting links, citation meta tags and a citation on
 it. `box-cli catalogue boxes/ out --address https://example.org/boxes/ --name "My library" --email me@example.org`
 makes a folder of Boxes into a catalogue for any web server: each Box at its address, a page that lists and searches
