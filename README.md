@@ -2,6 +2,11 @@
 
 A command-line tool for Souvenance Boxes (`.mem`). Python 3.9+, standard library only.
 
+    pip install box-cli
+
+Or run it once without installing: `uvx box-cli info Apollo.mem` (or `pipx run box-cli …`). The newest, from this
+repository: `pip install git+https://github.com/souvenance-org/box_cli`.
+
     box-cli info <box>                 what a Box holds, and whether its export is current
     box-cli ls <box> [--type T] [--class C]   one line per item
     box-cli show <box> <item>          an item's fields, properties and relations; by id, id prefix or title
@@ -63,7 +68,7 @@ it. `box-cli catalogue boxes/ out --address https://example.org/boxes/ --name "M
 makes a folder of Boxes into a catalogue for any web server: each Box at its address, a page that lists and searches
 them with a schema.org DataCatalog in it, a sitemap, and an OAI-PMH static repository (`oai.xml`) for a harvester.
 
-Without installing: `python3 -m box_cli …` from this folder. Tests: `python3 -m unittest discover tests`.
+From a clone: `python3 -m box_cli …` in this folder. Tests: `python3 -m unittest discover tests`.
 
 Compare two exports after parsing: `python3 tools/compare_jsonld.py a.json b.json`. The expected exports in
 `../box-fixtures/expected/` are rewritten with `UPDATE_FIXTURES=1` before the test command.
