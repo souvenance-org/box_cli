@@ -56,7 +56,8 @@ The package is flat (the multi-package layout in plan §5.2 was not adopted):
   after JSON parsing (D12). `html.py` contains its own small Markdown/RTF renderers that must emit only safe
   HTML (`test_a_hostile_box_renders_as_text`).
 - `ask.py` / `mcp.py` — `box-cli mcp <boxes-dir>`: `ask.Desk` is the app's Ask look-ups (`AskDesk` in Souvenance
-  `App/Ask/AskTools.swift`: members, ranking, value, related) plus search (`Node.matches`) and the model, pure, each
+  `App/Ask/AskTools.swift`: members, ranking, value, related) plus search (`Node.matches`), the model, and box-cli's
+  own `show` (all of one item, a class's rule in words) and `path` (`chain`, which the `path` command uses), pure, each
   returning `(fact, hint)`; `mcp.Server` serves them as MCP tools over stdio, hand-written JSON-RPC. Standard output
   carries the protocol only: never print there. A tool's schema must name exactly its look-up's arguments (a test checks).
 - `cli.py` — argparse, one function per command. Exit codes: 0 fine, 1 findings (or a difference, or no path),

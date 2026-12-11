@@ -14,6 +14,7 @@ import zipfile
 
 from box_cli import cypher, diff, html, jsonld, sqlite, validate
 from box_cli import box as box_module
+from box_cli.ask import Desk
 from box_cli.box import EXPORT, Box, uid
 from box_cli.cli import main
 
@@ -360,6 +361,43 @@ class BoxCliTests(unittest.TestCase):
                     line["to"] = ids[target]
                 f.write(json.dumps(line) + "\n")
         return top, ids
+
+    def test_show_says_a_rule_and_its_sentences(self):
+        """The look-up `show` (ask.py) says a class's definition, conditions and quantified relations in words, and
+        the members a definition finds, as the crate writes them."""
+        top, _ = self.sentences_box()
+        show = lambda name: Desk(Box(top)).show(name)[0].split("\n")
+        vegetarian = show("Vegetarian")
+        self.assertIn("Rule: a Vegetarian is exactly Pizza and not has topping some Meat and not has topping some Fish", vegetarian)
+        self.assertIn("The rule finds 1 more in this Box: My margherita. They follow from the facts; the Box does not write them.", vegetarian)
+        self.assertIn('Members written "is a": 0 (the members tool lists them)', vegetarian)
+        cheap = show("Cheap")
+        self.assertIn("Rule: a Cheap is exactly Pizza and Price is less than 10", cheap)
+        # A part that names what the Box does not have is said as it is written, never left out.
+        self.assertIn("Every Cheap also (the model's claim, not checked): one of Italy; no such word some thing; has base some thing; "
+                      "is topping of at most 2 (Pizza or Italy)", cheap)
+        self.assertIn("Every Topping also (the model's claim, not checked): Price is between 1 and 2.5; Price is 2; Label contains a.b; "
+                      "No such property is 1", show("Topping"))
+        self.assertIn("Every Mozzarella also (the model's claim, not checked): is at Italy", show("Mozzarella"))
+        # A sentence is the model's claim about every member: apart from the relations, and a kind has its kinds' too.
+        margherita = show("Margherita")
+        at = margherita.index("Sentences about every Margherita (the model's claim, not a fact about two things):")
+        self.assertEqual(margherita[at + 1:], ["- every Margherita has topping only Tomato", "- every Margherita has topping only Mozzarella",
+                                               "- every Margherita has topping some Mozzarella", "- every Pizza has base exactly 1 Base",
+                                               "- every Pizza has topping at least 1"])
+        self.assertNotIn("Relations", " ".join(margherita), "a sentence is no relation of the class")
+        self.assertIn("- Mozzarella is at Italy", show("Mozzarella"), "a plain relation of a class is one")
+        desk = Desk(Box(top))
+        self.assertEqual(desk.path("Margherita", "Italy")[0],
+                         "Margherita to Italy, 2 steps: Margherita has topping Mozzarella (a sentence about two classes, only: the "
+                         "model's claim, not a fact). Mozzarella is at Italy.")
+        self.assertIn("No chain", desk.path("My margherita", "Italy")[0])
+        self.assertEqual(desk.path("My margherita", "Italy", "yes")[0],
+                         "My margherita to Italy, 3 steps: My margherita has topping Mozzarella slice. Mozzarella slice is a "
+                         "Mozzarella. Mozzarella is at Italy.")
+        # A tree that does not read is said so.
+        self.assertEqual(desk._said({"and": [{"class": "nowhere"}, {"sum": 1}, {"not": 3}]}),
+                         "(not in this Box) and (a part that cannot be read) and not (a part that cannot be read)")
 
     def test_class_expressions_travel_in_the_crate(self):
         """A definition, a condition and a quantified relation are the OWL class expressions of the app's OWL export

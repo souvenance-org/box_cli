@@ -11,7 +11,8 @@ import zipfile
 from urllib.parse import quote
 
 from . import cypher, diff, html, jsonld, mcp, sqlite, validate
-from .box import EXPORT, Box, BoxError, entry_name, limits, types, uid
+from .ask import chain
+from .box import EXPORT, Box, BoxError, entry_name, limits, uid
 
 IMAGES = (".jpg", ".jpeg", ".png", ".heic", ".gif", ".webp")
 WIDTH = 80      # plain output fits 80 columns (UC4); --json is never shortened
@@ -112,36 +113,19 @@ def path(args):
     box = Box(args.box)
     start, goal = item(box, args.a), item(box, args.b)
     title = lambda i: box.items[i]["meta"]["title"]
-    # Both directions of every relation between two items; "is a" and "is a kind of" only when asked.
-    steps = collections.defaultdict(list)
-    for r in sorted(box.relations, key=lambda r: uid(r["id"])):
-        ends = uid(r["from"]), uid(r.get("to") or "")
-        if all(e in box.items for e in ends) and (args.classes or not {"instance_of", "subclass_of"} & set(types(r))):
-            steps[ends[0]].append((r, False, ends[1]))
-            steps[ends[1]].append((r, True, ends[0]))
-    came, todo = {start: None}, collections.deque([start])     # breadth first: the first way found is a shortest
-    while todo and goal not in came:
-        here = todo.popleft()
-        for r, backwards, there in steps[here]:
-            if there not in came:
-                came[there] = (here, r, backwards)
-                todo.append(there)
-    if goal not in came:
+    found = chain(box, start, goal, args.classes)
+    if found is None:
         print(fit(f'box-cli: no path from {title(start)} to {title(goal)}'
                   + ("" if args.classes else ', not counting "is a" (try --classes)')), file=sys.stderr)
         return 1
-    chain, here = [], goal
-    while came[here]:
-        before, r, backwards = came[here]
-        chain.append({"relation": r["id"], "reads": html.reading(box, r, backwards), "id": here, "title": title(here)})
-        here = before
-    chain.reverse()
+    steps = [{"relation": r["id"], "reads": html.reading(box, r, backwards), "id": there, "title": title(there)}
+              for r, backwards, there in found]
     if args.json:
         print(json.dumps({"from": {"id": start, "title": title(start)}, "to": {"id": goal, "title": title(goal)},
-                          "steps": chain}, ensure_ascii=False, indent=2))
+                          "steps": steps}, ensure_ascii=False, indent=2))
     else:
         print(fit(title(start)))
-        for step in chain:
+        for step in steps:
             print(fit(f'  {step["reads"]} {step["title"]}'))
     return 0
 
@@ -397,8 +381,8 @@ def main(argv=None):
                                                     "without it the Box's own")
     p.set_defaults(run=web)
     p = commands.add_parser("mcp", help="an MCP server on standard input and output over a .mem, a Box folder or a "
-                                        "folder of them: Claude looks up in the Boxes (members, ranking, value, "
-                                        "related, search, model)")
+                                        "folder of them: Claude looks up in the Boxes (model, members, ranking, "
+                                        "value, related, search, show, path)")
     p.add_argument("boxes", metavar="boxes-dir"), p.set_defaults(run=serve)
     args = parser.parse_args(argv)
     try:
