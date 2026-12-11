@@ -419,7 +419,8 @@ def main(argv=None):
     p.add_argument("box"), p.add_argument("--doi", help="the DOI the repository gave or reserved")
     p.add_argument("--as", dest="form", choices=sorted(record.FORMS),
                    help="the record itself to standard output: datacite is DataCite XML, dc Dublin Core as OAI-PMH gives "
-                        "it, inveniordm the draft Zenodo and other InvenioRDM repositories take")
+                        "it, lom IEEE LOM for learning material, inveniordm the draft Zenodo and other InvenioRDM "
+                        "repositories take")
     p.add_argument("--json", action="store_true"), p.set_defaults(run=catalogue_record)
     p = commands.add_parser("viewer", help="write the standalone Box viewer (index.html and its files) into DIR")
     p.add_argument("dir"), p.set_defaults(run=viewer)

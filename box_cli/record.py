@@ -1,6 +1,6 @@
 """A catalogue record from a Box (Souvenance Design/Librarians.md, piece 3): what a repository's form asks, each field
-with the part of the Box it came from, and that record as DataCite XML, as Dublin Core for OAI-PMH and as the draft
-InvenioRDM's interface takes (Zenodo). Pure and
+with the part of the Box it came from, and that record as DataCite XML, as Dublin Core for OAI-PMH, as IEEE LOM and
+as the draft InvenioRDM's interface takes (Zenodo). Pure and
 deterministic, as the exports: no clock, no environment, no file but through the Box. What the Box does not say is an
 empty field, never a guess."""
 import json
@@ -12,6 +12,9 @@ from .jsonld import ISCED_2011, LICENSES, SPDX, address_of, link_url, urn
 DATACITE = "http://datacite.org/schema/kernel-4"
 DATACITE_XSD = "https://schema.datacite.org/meta/kernel-4.6/metadata.xsd"     # the lowest kernel in use that says all of it
 OAI_DC = "http://www.openarchives.org/OAI/2.0/oai_dc/"
+LOM = "http://ltsc.ieee.org/xsd/LOM"
+# Whether a license leaves restrictions on use, where that is known: LOM asks yes or no.
+RESTRICTS = {"CC-BY-4.0": "yes", "CC-BY-SA-4.0": "yes", "CC-BY-NC-4.0": "yes", "CC-BY-NC-SA-4.0": "yes", "CC0-1.0": "no"}
 # DataCite's standard values for what is not known (its documentation, appendix 3): a mandatory property is never left out.
 TO_BE_ASSIGNED, UNKNOWN = ":tba", ":unkn"
 DOI = r"10\.\d{4,9}/\S+"
@@ -182,6 +185,70 @@ def dublin_core(box, doi=None):
     return ("\n".join(lines + ["</oai_dc:dc>"]) + "\n").encode("utf-8")
 
 
+def lom(box, doi=None):
+    """The record as IEEE LOM (1484.12.1, in the XML of 1484.12.3), the scheme the national profiles for learning
+    material build on. Text in the author's words is marked with the Box's language, when it says one. The stage of
+    education is a classification, ISCED 2011. LOM's own lists have no word for the Box's kind or for its audience,
+    and none is chosen for them: both are left out, as are the lists the Box says nothing for (context, age range)."""
+    r = {f["field"]: f["value"] for f in fields(box, doi)}
+    own = r["language"]
+
+    def string(text, language):
+        return element("string", text, language=language)
+
+    def vocabulary(name, value):
+        return [f"<{name}>", "  <source>LOMv1.0</source>", "  " + element("value", value), f"</{name}>"]
+
+    def identifier(catalog, entry):
+        return ["<identifier>", "  " + element("catalog", catalog), "  " + element("entry", entry), "</identifier>"]
+
+    def inside(name, lines):
+        return ([f"<{name}>"] + ["  " + line for line in lines] + [f"</{name}>"]) if lines else []
+
+    general = identifier("URI", r["identifier"]) if r["identifier"] else []
+    general += identifier("DOI", r["doi"]) if r["doi"] else []
+    general += inside("title", [string(r["title"], own)])
+    general += [element("language", own)] if own else []
+    general += inside("description", [string(r["description"], own)]) if r["description"] else []
+    for subject in r["subjects"] or []:
+        general += inside("keyword", [string(subject["name"], own)])
+    life = inside("version", [string(r["version"], "x-none")]) if r["version"] else []
+    for creator in r["creators"] or []:
+        # A vCard, as LOM asks. It wants the name in parts: the name whole, as written, as in the draft for InvenioRDM.
+        escaped = lambda text: clean(text).replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+        card = ["BEGIN:VCARD", "VERSION:3.0", f'N:{escaped(creator["name"])};;;;', f'FN:{escaped(creator["name"])}']
+        card += [f'ORG:{escaped(creator["affiliation"])}'] if creator.get("affiliation") else []
+        card += [f'URL:{creator["orcid"]}'] if creator.get("orcid") else []
+        entity = element("entity", "\n".join(card + ["END:VCARD"]))
+        # Who sends a Box out made it and publishes it (6.6): the same card in both roles.
+        for role in ("author", "publisher"):
+            life += inside("contribute", vocabulary("role", role) + [entity]
+                           + (inside("date", [element("dateTime", r["date"])]) if r["date"] else []))
+    terms = r["license"]
+    rights = vocabulary("copyrightAndOtherRestrictions", RESTRICTS[terms["spdx"]]) if terms.get("spdx") in RESTRICTS \
+        else vocabulary("copyrightAndOtherRestrictions", "yes") if terms["name"] == "All rights reserved" and not terms.get("url") else []
+    # The license by its address, which a harvester reads; without one, by its name.
+    rights += inside("description", [string(terms["url"], "x-none") if terms.get("url")
+                                     else string(terms["name"], "en" if terms["name"] == "All rights reserved" else own)])
+    body = inside("general", general) + inside("lifeCycle", life)
+    body += inside("metaMetadata", [element("metadataSchema", "LOMv1.0")])
+    body += inside("technical", [element("location", r["address"])]) if r["address"] else []
+    body += inside("rights", rights)
+    for ref in r["references"] or []:
+        body += inside("relation", vocabulary("kind", "references")
+                       + inside("resource", identifier("URI", ref["url"]) + inside("description", [string(ref["title"], own)])))
+    if r["level"]:
+        paths = []
+        for level in r["level"]:
+            paths += inside("taxonPath", inside("source", [string("ISCED 2011", "x-none")])
+                            + inside("taxon", [element("id", level["code"])] + inside("entry", [string(level["name"], "en")])))
+        body += inside("classification", vocabulary("purpose", "educational level") + paths)
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>',
+             f'<lom xmlns="{LOM}" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
+             f'xsi:schemaLocation="{LOM} http://ltsc.ieee.org/xsd/lomv1.0/lom.xsd">']
+    return ("\n".join(lines + ["  " + line for line in body] + ["</lom>"]) + "\n").encode("utf-8")
+
+
 def inveniordm(box, doi=None):
     """The record as InvenioRDM's interface takes a draft (Zenodo and other repositories built on it): the body of
     `POST /api/records`, and what `rocrate-inveniordm -d` reads. What the Box does not say is left out, for the
@@ -239,4 +306,4 @@ def inveniordm(box, doi=None):
     return (json.dumps(record, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 
-FORMS = {"datacite": datacite, "dc": dublin_core, "inveniordm": inveniordm}
+FORMS = {"datacite": datacite, "dc": dublin_core, "inveniordm": inveniordm, "lom": lom}

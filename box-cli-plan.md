@@ -151,8 +151,11 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
   against DataCite's schemas, kernels 4.4 to 4.7. `inveniordm` writes the draft InvenioRDM's interface takes
   (Zenodo; `expected/<name>.inveniordm.json`, the same after parsing); the tool holds it to invenio-rdm-records' own
   schema keys, vocabularies and identifier checks. Zenodo's sandbox took the Apollo fixture's as a draft (Bas,
-  2026-12-11): every field kept, and a creator, a publisher and a file asked for. A draft with a maker is not yet
-  tried there. Not built: Dataverse's and DSpace's own forms, a learning-object scheme, DataCite JSON.
+  2026-12-11): every field kept, and a creator, a publisher and a file asked for; and one of a Box
+  from the app with a maker: the person shown by the name as written, with ORCID and affiliation by name, and only
+  the file asked for. An affiliation by its ROR ID is not yet tried there. `lom` writes IEEE LOM (Bas, 2026-12-11;
+  `expected/<name>.lom.xml`), valid in the strict schema of its XML binding. Not built: Dataverse's and DSpace's own
+  forms, the national profiles of LOM, DataCite JSON.
 - What a catalogue asks of a Box (Bas, 2026-12-11; Souvenance `Design/Librarians.md`, Format.md §2 and §10): six
   optional members of `memory.json`, `summary`, `language`, `subjects`, `audience`, `level` (ISCED 2011) and `kind`,
   read by `box.catalogue`, shown by `info`, checked by W12, and said on the crate's root in schema.org's words (6.3).
@@ -266,7 +269,7 @@ He exports a Box from the app and runs the comparison tool against the CLI's out
 | `box-cli unpack <box.mem> <dir>` | Extracts the Box folder. |
 | `box-cli pack <dir> [-o OUT.mem] [--no-export]` | Zips a Box folder as box-maker does: under `<name>/`, images stored, the rest deflated. Refreshes the export first unless `--no-export`. |
 | `box-cli diff <a> <b>` | Items, relations, words and properties added, removed or changed, matched by id. Ignores the export files and `exportedAt`. |
-| `box-cli record <box> [--doi DOI] [--as datacite\|dc\|inveniordm]` | What a repository's catalogue asks of the Box, each field with the part of the Box it came from; with `--as`, the record itself as DataCite XML, as Dublin Core or as the draft an InvenioRDM repository takes (6.6). |
+| `box-cli record <box> [--doi DOI] [--as datacite\|dc\|lom\|inveniordm]` | What a repository's catalogue asks of the Box, each field with the part of the Box it came from; with `--as`, the record itself as DataCite XML, as Dublin Core, as IEEE LOM or as the draft an InvenioRDM repository takes (6.6). |
 | `box-cli build <spec.json>… -o <dir>` | The existing `build_box.py`, moved in unchanged in behaviour. |
 | `box-cli spec <box>` | Later: writes a box-maker spec from a Box, so it can be edited and rebuilt. |
 
@@ -691,6 +694,23 @@ The draft for InvenioRDM (`POST /api/records`; what `rocrate-inveniordm -d` read
 | `references` | `related_identifiers`, scheme `url`, relation `references` |
 | `identifier`, `address` | `identifiers`, schemes `urn` and `url` |
 | `audience` | none |
+
+IEEE LOM (1484.12.1, in the XML of 1484.12.3) says it so:
+
+| Field | IEEE LOM |
+|---|---|
+| `identifier`, `doi` | `general/identifier`, catalogs `URI` and `DOI` |
+| `title`, `description`, `subjects` | `general/title`, `description`, `keyword`, each marked with the Box's language |
+| `language` | `general/language` |
+| `version` | `lifeCycle/version` |
+| `creators`, `publisher`, `date` | `lifeCycle/contribute`, twice: role `author` and role `publisher`, the maker as a vCard (the name whole as its family name, the organisation, the ORCID iD as `URL`), the day as its date |
+| `address` | `technical/location` |
+| `license` | `rights/description`: its address, else its name; `copyrightAndOtherRestrictions` `yes` or `no` where the license is known (`RESTRICTS`), `yes` for all rights reserved, absent for any other |
+| `references` | `relation`, kind `references`, the address as the resource's identifier and the link's title as its description |
+| `level` | `classification`, purpose `educational level`, a `taxonPath` of ISCED 2011 for each level |
+| `kind`, `audience`, `type` | none: LOM's lists (`learningResourceType`, `intendedEndUserRole`, `context`) have no word for them, and none is chosen |
+
+A Box that was never sent still has a LOM record: LOM asks no date.
 
 - **Never a guess.** A maker's name is given as written, not split into family and given name, and not said to be a
   person. A Box that was never sent has no year: it has no DataCite record until it is packed.

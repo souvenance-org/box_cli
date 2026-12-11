@@ -651,7 +651,8 @@ class BoxCliTests(unittest.TestCase):
             with self.subTest(script), open(script, "rb") as f:
                 self.assertEqual(f.read(), made)
             # The catalogue records too, byte for byte, without a DOI: any port of record.py is held to them.
-            for form, ending in (("datacite", ".datacite.xml"), ("dc", ".oai_dc.xml"), ("inveniordm", ".inveniordm.json")):
+            for form, ending in (("datacite", ".datacite.xml"), ("dc", ".oai_dc.xml"), ("inveniordm", ".inveniordm.json"),
+                                 ("lom", ".lom.xml")):
                 written = os.path.join(SIBLINGS, "box-fixtures/expected", name.replace(".ro-crate-metadata.json", ending))
                 made = record.FORMS[form](Box(path))
                 if os.environ.get("UPDATE_FIXTURES"):
@@ -724,6 +725,25 @@ class BoxCliTests(unittest.TestCase):
                                                {"identifier": "https://example.org/boxes/a/", "scheme": "url"}])
         self.assertEqual(told["related_identifiers"], [{"identifier": "https://example.org/source?a=1&b=2", "scheme": "url",
                                                         "relation_type": {"id": "references"}}])
+        # IEEE LOM: the author's text in the Box's language, the maker as a vCard in both roles, the license by its
+        # address, the references as relations, the stages of education as a classification.
+        l = {"l": record.LOM}
+        tree = ET.fromstring(record.lom(box, "10.5072/zenodo.1"))
+        text = lambda path: [e.text for e in tree.findall(path, l)]
+        self.assertEqual(text("l:general/l:identifier/l:entry"), ["urn:uuid:b0", "10.5072/zenodo.1"])
+        self.assertEqual(tree.find("l:general/l:title/l:string", l).get("language"), "en-GB")
+        self.assertEqual(text("l:general/l:keyword/l:string"), ["Jupiter", "Moons"])
+        self.assertEqual(text("l:lifeCycle/l:contribute/l:role/l:value"), ["author", "publisher"])
+        self.assertEqual(text("l:lifeCycle/l:contribute/l:entity")[0].split("\n"),
+                         ["BEGIN:VCARD", "VERSION:3.0", "N:<script>alert(1)</script>;;;;", "FN:<script>alert(1)</script>",
+                          "ORG:A&B", "URL:https://orcid.org/0000-0002-1825-0097", "END:VCARD"])
+        self.assertEqual(text("l:rights/l:copyrightAndOtherRestrictions/l:value"), ["yes"])
+        self.assertEqual(text("l:rights/l:description/l:string"), ["https://creativecommons.org/licenses/by-sa/4.0/"])
+        self.assertEqual(text("l:relation/l:resource/l:identifier/l:entry"), ["https://example.org/source?a=1&b=2"])
+        self.assertEqual(text("l:classification/l:taxonPath/l:taxon/l:id"), ["2", "3"])
+        self.assertEqual(text("l:technical/l:location"), ["https://example.org/boxes/a/"])
+        self.assertEqual(tree.findall("l:educational", l), [], "no word of LOM's lists is chosen for the kind or the audience")
+        text = lambda path: [e.text for e in tree.findall(path, ns)]
         # The command: the DOI as people paste it.
         code, out = self.run_quiet("record", box.path, "--doi", "https://doi.org/10.5072/zenodo.1", "--json")
         self.assertEqual((code, json.loads(out)[0]["value"]), (0, "10.5072/zenodo.1"))
@@ -753,6 +773,10 @@ class BoxCliTests(unittest.TestCase):
         self.assertEqual(self.run_quiet("record", unsent, "--as", "datacite")[0], 2)
         self.assertEqual(self.run_quiet("record", unsent, "--as", "inveniordm")[0], 2)
         self.assertEqual(self.run_quiet("record", unsent, "--as", "dc")[0], 0)
+        tree = ET.fromstring(record.lom(Box(unsent)))
+        self.assertEqual([e.tag.split("}")[1] for e in tree], ["general", "metaMetadata", "rights", "relation"],
+                         "a Box never sent has a LOM record: without a version, a maker or a date")
+        self.assertEqual([e.text for e in tree.findall("l:rights/l:description/l:string", l)], ["All rights reserved"])
 
     def test_compare_jsonld_matches_by_id_and_ignores_order(self):
         a = {"@graph": [{"@id": "x", "k": [1, 2], "n": 1.0}, {"@id": "y"}]}
