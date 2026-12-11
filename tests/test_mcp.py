@@ -92,6 +92,82 @@ class AskTests(unittest.TestCase):
         self.assertEqual(self.desk.search("zzz")[0], '"zzz": 0 in this Box.')
         self.assertTrue(self.desk.search("")[0].startswith(f'"": {len(self.desk.box.items)} in this Box'), "an empty query finds everything")
 
+    def test_show_gives_all_of_one_item(self):
+        show = self.desk.show
+        jupiter = show("jupiter")[0].split("\n")
+        self.assertEqual(jupiter[:2], ["Jupiter", "Is a: Planet"])
+        self.assertIn("Properties: Diameter: 139820 km; Has rings: yes; Moons: 95", jupiter)
+        self.assertIn("- Jupiter is orbited by Io", jupiter, "a relation reads from the item's own end")
+        self.assertIn("- Jupiter was visited by Juno arrives at Jupiter (Closest approach: 4200 km)", jupiter, "with the relation's own values")
+        # Where a fact comes from: what the item cites and what is the source for it, a link with its address.
+        self.assertIn("Sources (2):", jupiter)
+        self.assertIn("- Jupiter, NASA Science: https://science.nasa.gov/jupiter/ (Facts and figures.)", jupiter)
+        self.assertIn("- Sizes compared: no address", jupiter)
+        self.assertNotIn("is a Planet", "".join(l for l in jupiter if l.startswith("- ")), '"is a" is said once, above')
+        page = show("Jupiter, NASA Science")[0]
+        self.assertIn("Type of item: link", page)
+        self.assertIn("Address: https://science.nasa.gov/jupiter/", page)
+        self.assertNotIn("Sources: none", page, "a source is not asked for its source")
+        self.assertIn("Sources: none. The item cites nothing in this Box.", show("Io")[0])
+        # A class is shown as one, with its text, and is found before a thing of its name.
+        planet = show("planet")[0]
+        self.assertIn("A class: a kind of thing, not one of the things.\nIs a kind of: Celestial body", planet)
+        self.assertIn('Members written "is a": 2', planet)
+        self.assertIn("A body that orbits a star", planet, "a class's text is its definition in words")
+        self.assertIn("Has the kinds: Moon, Planet", show("Celestial body")[0])
+        self.assertIn("Body,Diameter (km)\nJupiter,139820", show("Sizes compared")[0], "a table as it is written")
+        # By id too, in any case; what the Box does not have is a hint.
+        i = next(i for i in self.desk.things if self.desk.title(i) == "Jupiter")
+        self.assertEqual(show(i.lower()), show("Jupiter"))
+        for name in ("Pluto", ""):
+            fact, hint = show(name)
+            self.assertIsNone(fact)
+            self.assertIn("This Box has nothing named", hint)
+        # A name that is no title and fits several is not guessed at: the hint names them. One it fits alone is found.
+        fact, hint = show("at Jupiter")
+        self.assertIsNone(fact)
+        self.assertTrue(hint.startswith("Several items have at Jupiter in their name: "), hint)
+        self.assertIn("Juno arrives at Jupiter (Mission)", hint)
+        self.assertEqual(show("Juno arrives")[0].split("\n")[0], "Juno arrives at Jupiter")
+
+    def test_show_tells_items_of_one_name_apart(self):
+        top = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, top)
+        with open(os.path.join(top, "memory.json"), "w") as f:
+            json.dump({"id": "B0", "name": "Twins"}, f)
+        for n, kind in enumerate(("note", "note", "class"), 1):
+            with open(os.path.join(top, f"{n}.rtf"), "w") as f:
+                f.write(r"{\rtf1\ansi{\fonttbl\f0 Georgia;}\f0\fs24 Caf\'e9 \b open\b0\par Second line\par}")
+            with open(os.path.join(top, f"{n}.rtf.meta.json"), "w") as f:
+                json.dump({"id": f"A{n}", "type": kind, "title": "Mercury", "note": "x" * 5000 if n == 1 else None}, f)
+        desk = Desk(Box(top))
+        shown = desk.show("mercury")[0]
+        self.assertTrue(shown.startswith("Mercury\nA class"), "the class before the things of its name")
+        self.assertIn("2 more in this Box have this name; show one by its id: Mercury (note), id A1; Mercury (note), id A2", shown)
+        first = desk.show("a1")[0]
+        self.assertIn("Text (1.rtf):\nCafé open\nSecond line", first, "RTF as its words")
+        self.assertIn("x… (1000 more characters)", first, "a long note is cut, and says so")
+        self.assertNotIn("more in this Box", first)
+
+    def test_path_is_the_shortest_chain(self):
+        path = self.desk.path
+        self.assertEqual(path("io", "Juno arrives at Jupiter"),
+                         ("Io to Juno arrives at Jupiter, 2 steps: Io orbits Jupiter. Jupiter was visited by Juno arrives at Jupiter.", None))
+        self.assertEqual(path("Juno arrives at Jupiter", "Io")[0],
+                         "Juno arrives at Jupiter to Io, 2 steps: Juno arrives at Jupiter visited Jupiter. Jupiter is orbited by Io.")
+        self.assertEqual(path("Io", "Io")[0], "Io is where the chain starts and ends: it is one item.")
+        # "Is a" joins nearly everything: only when asked for.
+        without, hint = path("Jupiter", "Planet")
+        self.assertIsNone(hint, "that nothing joins two items is what the Box says, not a mistake to mend")
+        self.assertIn("No chain of relations joins Jupiter and Planet in this Box, not counting", without)
+        for yes in ("yes", "True", "1"):
+            self.assertEqual(path("Jupiter", "Planet", yes)[0], "Jupiter to Planet, 1 step: Jupiter is a Planet.")
+        for arguments in (("Pluto", "Io"), ("Io", "Pluto"), ("", "")):
+            fact, hint = path(*arguments)
+            self.assertIsNone(fact)
+            self.assertIn("nothing named", hint)
+        self.assertIn("Several items have at Jupiter in their name", path("Io", "at Jupiter")[1])
+
     def test_values_compare_as_the_app_compares_them(self):
         self.assertEqual(ask.number("PT1H30M"), 5400)
         self.assertEqual(ask.number("12:30"), 45000)
@@ -118,6 +194,10 @@ class AskTests(unittest.TestCase):
             for thing in desk.things:
                 self.assertIsNotNone(desk.related(desk.title(thing))[0], f"{name}: {desk.title(thing)}")
                 self.assertIsNotNone(desk.value(desk.title(thing))[0], f"{name}: {desk.title(thing)}")
+            for item in desk.box.items:
+                self.assertTrue(desk.show(item)[0].startswith(desk.title(item) + "\n"), f"{name}: {desk.title(item)}")
+            if desk.things:
+                self.assertIsNotNone(desk.path(desk.things[0], desk.things[-1])[0], name)
 
 
 class McpTests(unittest.TestCase):
@@ -140,7 +220,7 @@ class McpTests(unittest.TestCase):
         self.assertIsNone(server.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}), "a notification is not answered")
         self.assertEqual(server.handle({"jsonrpc": "2.0", "id": "a", "method": "ping"}), {"jsonrpc": "2.0", "id": "a", "result": {}})
         tools = server.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["model", "members", "ranking", "value", "related", "search"])
+        self.assertEqual([t["name"] for t in tools], ["model", "members", "ranking", "value", "related", "search", "show", "path"])
         for tool in tools:
             # Each tool's arguments are the look-up's own, so a call cannot name one the look-up does not take.
             parameters = getattr(Desk, tool["name"]).__code__.co_varnames[1:getattr(Desk, tool["name"]).__code__.co_argcount]
@@ -159,6 +239,12 @@ class McpTests(unittest.TestCase):
         self.assertTrue(self.ask(server, "model")[0].startswith("Box: Box maker sample."))
         text, failed = self.ask(server, "members", kind="Sofa")
         self.assertTrue(failed and "no kind named Sofa" in text, "a hint is the tool's error, for the model to try again")
+        self.assertIn("- Jupiter, NASA Science: https://science.nasa.gov/jupiter/", self.ask(server, "show", thing="Jupiter")[0])
+        self.assertEqual(self.ask(server, "path", start="Io", end="Jupiter"), ("Io to Jupiter, 1 step: Io orbits Jupiter.", False))
+        self.assertEqual(self.ask(server, "path", start="Jupiter", end="Planet", classes=True),
+                         ("Jupiter to Planet, 1 step: Jupiter is a Planet.", False), "a yes or no argument as JSON has it")
+        self.assertIn("No chain", self.ask(server, "path", start="Jupiter", end="Planet", classes=False)[0])
+        self.assertTrue(self.ask(server, "show", thing="Pluto")[1])
         # An argument of the wrong type, or one the tool does not have, is not a crash.
         self.assertEqual(self.ask(server, "members", kind="Planet", property=None, colour="red")[1], False)
         self.assertEqual(self.ask(server, "ranking", kind=3)[1], True)

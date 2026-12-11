@@ -7,20 +7,32 @@ Where it departs from the app: no list of 24 names (that fits a small model's in
 titles and a ranking all it ranked (the app 40 and 10), a property that is not the Box's is said so, a relation is
 also found by its backward word, and one with a word of its own not by "is related to" as well, "is" compares any kind
 of value, a value is written as the Box has it, not in a locale's way, and `value` without a property and `related`
-without a relation give all the thing has."""
+without a relation give all the thing has.
+
+Two look-ups are not Ask's but box-cli's own, for a reader that has these tools and not the files: `show`, all the Box
+holds of one item (its note, its text, a link's address, its sources, a class's rule and the sentences about it), and
+`path`, the shortest chain of relations between two items (`chain`, which the `path` command uses too)."""
 import collections
 import datetime
+import json
 import re
 import unicodedata
+from html import unescape
 
-from .box import READS, plain, several, types, uid
-from .classify import holds, instant, number, order, text
-from .html import reading
+from .box import READS, plain, reads, several, types, uid
+from .classify import INVERSE, QUANTIFIERS, Classifier, holds, instant, number, order, quantifier, text
+from .html import reading, rtf
+from .jsonld import link_url
 from .validate import fits
 
 LISTED = 200
+SHOWN = 4000        # the characters of an item's own text that show gives
+TEXTS = ("md", "markdown", "txt", "rtf", "csv", "tsv", "ics", "vcf", "vcard")
 ITEM, TYPE = "item:", "type:"       # a type of item in place of a class, a built-in relation type in place of a word
 NOT_WORDS = {"instance_of", "subclass_of", "reacted_with"}
+IS_A = {"instance_of", "subclass_of"}
+COMPARES = {"is": "is", "less": "is less than", "more": "is more than", "contains": "contains", "empty": "has no value"}
+COUNTS = {"atLeast": "at least", "atMost": "at most", "exactly": "exactly"}
 
 
 def folded(text):
@@ -94,6 +106,38 @@ def parse(written, kind):
 
 def listed(titles):
     return ", ".join(titles[:LISTED]) + (f", and {len(titles) - LISTED} more" if len(titles) > LISTED else "")
+
+
+def cut(words, most=SHOWN):
+    words = words.strip()
+    return words if len(words) <= most else f"{words[:most].rstrip()}… ({len(words) - most} more characters)"
+
+
+def chain(box, start, goal, classes=False):
+    """The shortest chain of relations from one item to another: (relation, whether it is read backwards, the item it
+    leads to) a step, none from an item to itself, None when nothing joins them. Both directions of every relation
+    between two items; "is a" and "is a kind of" only when `classes`."""
+    steps = collections.defaultdict(list)
+    for r in sorted(box.relations, key=lambda r: uid(r["id"])):
+        ends = uid(r["from"]), uid(r.get("to") or "")
+        if all(e in box.items for e in ends) and (classes or not IS_A & set(types(r))):
+            steps[ends[0]].append((r, False, ends[1]))
+            steps[ends[1]].append((r, True, ends[0]))
+    came, todo = {start: None}, collections.deque([start])     # breadth first: the first way found is a shortest
+    while todo and goal not in came:
+        here = todo.popleft()
+        for r, backwards, there in steps[here]:
+            if there not in came:
+                came[there] = (here, r, backwards)
+                todo.append(there)
+    if goal not in came:
+        return None
+    found, here = [], goal
+    while came[here]:
+        before, r, backwards = came[here]
+        found.append((r, backwards, here))
+        here = before
+    return found[::-1]
 
 
 class Desk:
@@ -178,19 +222,125 @@ class Desk:
         found = [o for ks, o in (self.back if backwards else self.out)[i] if ks & set(keys) and not (o in seen or seen.add(o))]
         return sorted((self.title(o) for o in found), key=natural)
 
-    def _thing(self, name, has):
-        """A thing by its name: the same title first, then the shortest title that has the name as whole words
-        ("Apollo 11" is "Apollo 11 – first landing", never "Apollo 1"), then the longest title the name has. Several
-        share a name's words (a mission and the page about it): the one that `has` what is asked."""
+    def _named(self, name, among):
+        """Those of `among` a name fits, the likeliest first: the same title, then the shortest title that has the name
+        as whole words ("Apollo 11" is "Apollo 11 – first landing", never "Apollo 1"), then the longest title the
+        name has."""
         asked = folded(name)
         if not asked:
-            return None
-        titles = [(i, folded(self.title(i))) for i in self.things]
+            return []
+        titles = [(i, folded(self.title(i))) for i in among]
         titles = [(i, t) for i, t in titles if t]
-        named = [i for i, t in titles if t == asked] \
+        return [i for i, t in titles if t == asked] \
             + [i for i, t in sorted(titles, key=lambda p: len(p[1])) if t != asked and whole(asked, t)] \
             + [i for i, t in sorted(titles, key=lambda p: -len(p[1])) if t != asked and not whole(asked, t) and whole(t, asked)]
+
+    def _thing(self, name, has):
+        """A thing by its name (`_named`). Several share a name's words (a mission and the page about it): the one
+        that `has` what is asked."""
+        named = self._named(name, self.things)
         return next((i for i in named if has(i)), named[0] if named else None)
+
+    def _item(self, name):
+        """Any item by its id or its name, a class too: (the item, the others that have exactly its name, None), a
+        class before a thing of the same name. A name that is no title and fits several is not guessed at:
+        (None, [], a hint that names them). `value` and `related` can tell such items apart by what is asked; here
+        nothing is."""
+        if uid(name.strip()) in self.box.items:
+            return uid(name.strip()), [], None
+        named = self._named(name, sorted(self.box.classes, key=self._by_title) + self.things)
+        exact = [i for i in named if folded(self.title(i)) == folded(name)]
+        if exact or len(named) == 1:
+            return (exact or named)[0], exact[1:], None
+        if not named:
+            return None, [], (f"This Box has nothing named {name}. Give the name of a thing or a class as model, members or "
+                              "search write it, or its id.")
+        return None, [], (f"Several items have {name.strip()} in their name: {listed([self._called(i) for i in named])}. "
+                          "Give the whole name of one of them, or its id.")
+
+    def _called(self, i):
+        """An item as a list names it apart from others: its title, with its classes or its type of item."""
+        classes = sorted((self.title(c) for c in self.box.is_a.get(i, []) if c in self.box.items), key=natural)
+        return f"{self.title(i)} ({', '.join(classes) or self.box.items[i]['meta']['type']})"
+
+    def _reads(self, r, backwards):
+        """How a relation reads from one end; a row without a word reads as its type does."""
+        return str(reading(self.box, r, backwards) or reads(r, backwards))
+
+    def _title(self, i):
+        """The title of an id a rule or a relation names; one that is not in the Box is said so."""
+        i = uid(i) if isinstance(i, str) else ""
+        return self.title(i) if i in self.box.items else "(not in this Box)"
+
+    def _word(self, key):
+        """A relation as a rule names it (a row's id, a word, `type:` a built-in one, `inverse:` its other end), read."""
+        back = key.startswith(INVERSE)
+        key = key[len(INVERSE):] if back else key
+        if key.startswith(TYPE):
+            label, inverse = READS.get(key[len(TYPE):], (key[len(TYPE):], None))
+        else:
+            row = self.box.rows.get(uid(key)) or {}
+            label, inverse = row.get("label") or key, row.get("inverse")
+        return (inverse or f"← {label}") if back else label
+
+    def _said(self, tree, depth=0):
+        """A set expression (a definition, a condition: Format.md §4) in words. A part that does not read is said so,
+        never left out: what is left of a rule would say something else."""
+        unread = "(a part that cannot be read)"
+        if not isinstance(tree, dict) or depth > 12:
+            return unread
+        if isinstance(tree.get("class"), str):
+            return f"a {tree['class'][len(ITEM):]}" if tree["class"].startswith(ITEM) else self._title(tree["class"])
+        if isinstance(tree.get("thing"), str):
+            return self._title(tree["thing"])
+        for joiner in ("and", "or"):
+            if isinstance(tree.get(joiner), list):
+                parts = [self._said(x, depth + 1) for x in tree[joiner]]
+                said = f" {joiner} ".join(parts) or unread
+                return f"({said})" if depth and len(parts) > 1 else said
+        if "not" in tree:
+            return f"not {self._said(tree['not'], depth + 1)}"
+        if isinstance(tree.get("oneOf"), list):
+            return "one of " + (", ".join(self._title(x) for x in tree["oneOf"]) or "nothing")
+        if isinstance(tree.get("property"), dict):
+            part = tree["property"]
+            name = str(part.get("name") or "")
+            name = name[len(ITEM):] if name.startswith(ITEM) else name
+            unit = (self.box.by_label.get(name) or {}).get("unit")
+            value = lambda key: shown(plain(part.get(key)), unit) if plain(part.get(key)) is not None else "?"
+            if part.get("op") == "between":
+                return f"{name} is between {value('value')} and {value('to')}"
+            if part.get("op") == "empty":
+                return f"{name} {COMPARES['empty']}"
+            return f"{name} {COMPARES.get(part.get('op'), part.get('op'))} {value('value')}"
+        kind = next((k for k in QUANTIFIERS if isinstance(tree.get(k), dict)), None)
+        if kind is None or not isinstance(tree[kind].get("relation"), str):
+            return unread
+        part = tree[kind]
+        to = self._said(part["to"], depth + 1) if isinstance(part.get("to"), dict) else None
+        return self._restricted(self._word(part["relation"]), kind, part.get("n"), to)
+
+    @staticmethod
+    def _restricted(word, kind, n, to):
+        """A word with its quantifier and what it leads to: "has topping only Tomato", "has base exactly 1 Base"."""
+        if kind == "value":
+            return f"{word} {to or '(nothing named)'}"
+        if kind in COUNTS:
+            return f"{word} {COUNTS[kind]} {text(n) if isinstance(n, (int, float)) and not isinstance(n, bool) else '?'}" + (f" {to}" if to else "")
+        return f"{word} {kind} {to or 'thing'}"
+
+    def _text(self, item):
+        """An item's own text, when its file is one of text: RTF as its words, anything else as it is written."""
+        extension = item["path"].rsplit(".", 1)[-1].lower() if "." in item["path"] else ""
+        if extension not in TEXTS:
+            return None
+        written = self.box.read(item["path"]).decode("utf-8", "replace")
+        if extension == "rtf":
+            try:
+                written = re.sub(r"\n{2,}", "\n", unescape(re.sub(r"<[^>]+>", "", rtf(written))))     # a paragraph a line
+            except Exception:      # never fail on RTF (plan 4.4)
+                written = re.sub(r"\\[a-z]+-?\d* ?|[{}]", "", written)
+        return written.strip() or None
 
     def _no_kind(self, name):
         return None, f"This Box has no kind named {name}. Its kinds: {', '.join(t for _, t in self.kinds)}."
@@ -283,6 +433,149 @@ class Desk:
         facts = ([f"{title} {word}: {listed(out)} ({len(out)})."] if out else []) \
             + ([f"{listed(back)} ({len(back)}) {word} {title}."] if back else [])
         return " ".join(facts), None
+
+    def show(self, thing=""):
+        """All the Box holds of one item, a class too: what it is, its note, a link's address, its values, its own
+        text, its relations with their notes and values, the sources it cites with their addresses, and for a class
+        its rule, its conditions and the sentences about it."""
+        box = self.box
+        i, same, hint = self._item(thing)
+        if i is None:
+            return None, hint
+        item, title = box.items[i], self.title(i)
+        meta = item["meta"]
+        is_class = i in box.classes
+        titles = lambda ids: sorted((self.title(c) for c in ids if c in box.items), key=natural)
+        lines = [title]
+        if is_class:
+            lines.append("A class: a kind of thing, not one of the things.")
+            above, below = titles(box.kind_of.get(i, [])), titles(c for c in box.classes if i in box.kind_of.get(c, []))
+            if above:
+                lines.append(f"Is a kind of: {', '.join(above)}")
+            if below:
+                lines.append(f"Has the kinds: {listed(below)}")
+        if titles(box.is_a.get(i, [])):
+            lines.append(f"Is a: {', '.join(titles(box.is_a[i]))}")
+        lines.append(f"Type of item: {meta['type']}; id {i}; file {item['path']}")
+
+        if is_class:
+            written = [t for t in self.things if i in box.classes_of(t)]
+            lines.append(f'Members written "is a": {len(written)} (the members tool lists them)')
+            classify = Classifier(box)
+            if isinstance(meta.get("definition"), dict):
+                lines.append(f"Rule: a {title} is exactly {self._said(meta['definition'])}")
+                verdicts = {t: classify.verdict(meta["definition"], ("thing", t)) for t in self.things if t not in written}
+                found = [t for t in self.things if verdicts.get(t) is True]
+                more = f": {listed([self.title(t) for t in found])}" if found else ""
+                lines.append(f"The rule finds {len(found)} more in this Box{more}. They follow from the facts; the Box does not write them.")
+                unsure = sum(v is None for v in verdicts.values())
+                if unsure:
+                    # Never a silent no: a value that is not set, or a part of the rule this version does not read.
+                    lines.append(f"The rule leaves {unsure} undecided: the Box does not say enough of them, or a part of the rule cannot be read here.")
+            conditions = [c for c in meta.get("conditions") if isinstance(c, dict)] if isinstance(meta.get("conditions"), list) else []
+            if conditions:
+                lines.append(f"Every {title} also (the model's claim, not checked): " + "; ".join(self._said(c) for c in conditions))
+            sentences = []
+            for c in [i] + sorted(box.kinds_of(i) - {i}, key=self._by_title):
+                for r in sorted(box.relations, key=lambda r: uid(r["id"])):
+                    q = quantifier(r)
+                    if q and uid(r["from"]) == c and c in box.items:
+                        to = self._title(r["to"]) if r.get("to") else None
+                        said = self._restricted(self._reads(r, False), q["kind"], q.get("n"), to)
+                        sentences.append(f"- every {self.title(c)} {said}")
+            if sentences:
+                lines.append(f"Sentences about every {title} (the model's claim, not a fact about two things):")
+                lines += sentences[:LISTED] + ([f"- and {len(sentences) - LISTED} more"] if len(sentences) > LISTED else [])
+
+        if isinstance(meta.get("note"), str) and meta["note"].strip():
+            lines.append(f"Note: {cut(meta['note'])}")
+        address = link_url(box, item)
+        if isinstance(address, str) and address:
+            lines.append(f"{'Address' if meta['type'] == 'link' else 'Came from'}: {address}")
+        for key, said in (("iri", "Its name elsewhere"), ("vocabulary", "From the vocabulary")):
+            if isinstance(meta.get(key), str) and meta[key]:
+                lines.append(f"{said}: {meta[key]}")
+        dates = [f"{said} {meta[key]}" for key, said in (("created", "created"), ("modified", "changed"))
+                 if isinstance(meta.get(key), str) and meta[key]]
+        if dates:
+            lines.append("Dates: " + "; ".join(dates))
+        picture = meta["picture"].get("item") if isinstance(meta.get("picture"), dict) else None
+        if isinstance(picture, str) and uid(picture) in box.items:
+            lines.append(f"Its picture: {self.title(uid(picture))}")
+        tags = [t for t in meta["tags"] if isinstance(t, str)] if isinstance(meta.get("tags"), list) else []
+        if tags:
+            lines.append(f"Tags: {', '.join(tags)}")
+        values = self.values(i)
+        if values:
+            lines.append("Properties: " + "; ".join(f"{n}: {shown(v, self.properties[n]['unit'])}"
+                                                    for n, v in sorted(values.items(), key=lambda p: natural(p[0]))))
+        for key, name, said in (("media", "text", "Text in the picture"), ("audio", "transcript", "Transcript")):
+            inner = meta[key].get(name) if isinstance(meta.get(key), dict) else None
+            if isinstance(inner, str) and inner.strip():
+                lines.append(f"{said}: {cut(inner)}")
+        known = {"id", "type", "title", "note", "originalURL", "iri", "vocabulary", "created", "modified", "tags", "properties",
+                 "definition", "conditions"} | ({"picture"} if isinstance(picture, str) and uid(picture) in box.items else set())
+        other = {k: v for k, v in meta.items() if k not in known and v not in (None, "", [], {})}
+        if other:
+            lines.append("Other fields: " + "; ".join(f"{k}: {cut(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False), 300)}"
+                                                      for k, v in other.items()))
+        own = self._text(item)
+        if own and not (is_class and own == title):
+            lines.append(f"Text ({item['path'].rsplit('/', 1)[-1]}):\n{cut(own)}")
+
+        relations, sources = [], {}
+        for r in sorted(box.relations, key=lambda r: uid(r["id"])):
+            ends = uid(r["from"]), uid(r.get("to") or "")
+            if quantifier(r) or not ends[1] or IS_A & set(types(r)):
+                continue
+            for backwards in (False, True):
+                if ends[backwards] != i:
+                    continue
+                other_end = ends[not backwards]
+                extra = [r["note"]] if isinstance(r.get("note"), str) and r["note"].strip() else []
+                if isinstance(r.get("properties"), dict):
+                    extra += [f"{n}: {shown(plain(v), (box.by_label.get(n) or {}).get('unit'))}"
+                              for n, v in r["properties"].items() if plain(v) is not None]
+                relations.append(f"- {title} {self._reads(r, backwards)} {self._title(other_end)}" + (f" ({'; '.join(extra)})" if extra else ""))
+                # What the item rests on: what it cites, and what is the source for it.
+                if other_end in box.items and (("cites" in types(r) and not backwards) or ("is_source_for" in types(r) and backwards)):
+                    sources[other_end] = None
+        if relations:
+            lines.append(f"Relations ({len(relations)}):")
+            lines += relations[:LISTED] + ([f"- and {len(relations) - LISTED} more"] if len(relations) > LISTED else [])
+        if sources:
+            lines.append(f"Sources ({len(sources)}):")
+            for source in sorted(sources, key=self._by_title):
+                at, note = link_url(box, box.items[source]), box.items[source]["meta"].get("note")
+                lines.append(f"- {self.title(source)}: {at if isinstance(at, str) and at else 'no address'}"
+                             + (f" ({cut(note, 300)})" if isinstance(note, str) and note.strip() else ""))
+        elif not is_class and meta["type"] != "link":
+            lines.append("Sources: none. The item cites nothing in this Box.")
+        if same:
+            lines.append(f"{len(same)} more in this Box {'has' if len(same) == 1 else 'have'} this name; show one by its id: "
+                         + "; ".join(f"{self._called(j)}, id {j}" for j in same[:LISTED]))
+        return "\n".join(lines), None
+
+    def path(self, start="", end="", classes=""):
+        """The shortest chain of relations between two items, a sentence a step. "Is a" and "is a kind of" join
+        nearly everything, so they count only when `classes` says yes."""
+        (a, _, hint), (b, _, other) = self._item(start), self._item(end)
+        if a is None or b is None:
+            return None, hint or other
+        also = classes.strip().lower() in ("yes", "true", "1")
+        found = chain(self.box, a, b, also)
+        if found is None:
+            return f"No chain of relations joins {self.title(a)} and {self.title(b)} in this Box" \
+                + ("." if also else ', not counting "is a" and "is a kind of" (call path again with classes yes for those too).'), None
+        if not found:
+            return f"{self.title(a)} is where the chain starts and ends: it is one item.", None
+        steps, here = [], a
+        for r, backwards, there in found:
+            q = quantifier(r)
+            steps.append(f"{self.title(here)} {self._reads(r, backwards)} {self.title(there)}"
+                         + (f" (a sentence about two classes, {q['kind']}: the model's claim, not a fact)" if q else ""))
+            here = there
+        return f"{self.title(a)} to {self.title(b)}, {len(steps)} {'step' if len(steps) == 1 else 'steps'}: " + ". ".join(steps) + ".", None
 
     def search(self, query=""):
         """The one search (Format.md §7, Node.matches): the items a query occurs in, ignoring case, in the title, note,

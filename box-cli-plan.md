@@ -132,6 +132,16 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
   it departs from the app is listed at the top of `ask.py`. It does not read the app's own boxes folder (`Format.md`
   §2: relations in `.boxes/` logs), only packages and unpacked Box folders. Checked against the app's Apollo example:
   the answers `AskToolsTests` expects (6 missions landed, 24 astronauts, Apollo 17 the most samples).
+- `show` and `path` as MCP tools (Bas, 2026-12-11): the six look-ups answer in sentences and leave out what a reader
+  with the tools and not the files needs to say how far a fact can be trusted. `show` gives all the Box holds of one
+  item, a class too: its note, a link's address, its values, its own text (RTF as its words, at most 4,000 characters),
+  its relations with their notes and values, the sources it cites with their addresses, and for a class its
+  definition and conditions in words, the members the definition finds (as the crate writes them; those it cannot
+  decide are counted, never passed over as a no) and the quantified
+  relations of the class and of those it is a kind of, apart from its plain relations. `path` is the `path` command
+  as a look-up (one `chain` for both), and says of a step that is a quantified relation that it is the model's claim.
+  Both take an item's title or id. A name that is no title and fits several items is not guessed at: the hint names
+  them. They are box-cli's own, not Ask's. Not yet in a release: `mcp` in 0.1.4 has six tools.
 
 ## 0. How to use this plan
 
