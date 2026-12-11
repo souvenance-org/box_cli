@@ -778,6 +778,46 @@ class BoxCliTests(unittest.TestCase):
                          "a Box never sent has a LOM record: without a version, a maker or a date")
         self.assertEqual([e.text for e in tree.findall("l:rights/l:description/l:string", l)], ["All rights reserved"])
 
+    def test_a_published_box_says_what_it_is_and_a_folder_of_them_is_a_catalogue(self):
+        """Librarians.md, pieces 6 and 8: Signposting, Highwire meta and a citation on a Box's page, its records beside
+        it; a folder of Boxes as a page, a sitemap and an OAI-PMH static repository, all from files on a server."""
+        out = os.path.join(self.tmp, "cat")
+        code = self.run_quiet("catalogue", os.path.join(SIBLINGS, "box-fixtures", "mem"), out, "--address", "https://example.org/b",
+                              "--name", "A <library>", "--email", "lib@example.org", "--gateway", "https://gw.example.org/oai")[0]
+        self.assertEqual(code, 0)
+        apollo = os.path.join(out, "apollo-moon-flights")
+        with open(os.path.join(apollo, "index.html"), encoding="utf-8") as f:
+            page = f.read()
+        for link in ('<link rel="cite-as" href="https://example.org/b/apollo-moon-flights/">', '<link rel="type" href="https://schema.org/Dataset">',
+                     '<link rel="item" href="Apollo%20Moon%20flights.mem" type="application/zip">',
+                     '<link rel="license" href="https://creativecommons.org/licenses/by/4.0/">',
+                     '<link rel="describedby" href="datacite.xml" type="application/vnd.datacite.datacite+xml"',
+                     '<meta name="citation_title" content="Apollo Moon flights">', '<meta name="citation_publication_date" content="2026/11/11">'):
+            self.assertIn(link, page)
+        self.assertIn("Cite as: Apollo Moon flights (Version 2026-11-11) [Data set]. (2026). https://example.org/b/apollo-moon-flights/", page)
+        for name in ("datacite.xml", "oai_dc.xml", "lom.xml", "ro-crate-metadata.json", "Apollo Moon flights.mem"):
+            self.assertTrue(os.path.isfile(os.path.join(apollo, name)), name)
+        self.assertEqual(Box(os.path.join(apollo, "Apollo Moon flights.mem")).memory["address"], "https://example.org/b/apollo-moon-flights/")
+        with open(os.path.join(out, "index.html"), encoding="utf-8") as f:
+            index = f.read()
+        self.assertIn("<title>A &lt;library&gt;</title>", index)
+        graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', index, re.S).group(1))
+        self.assertEqual((graph["@type"], len(graph["dataset"])), ("DataCatalog", 4))
+        self.assertEqual(graph["dataset"][0]["url"], "https://example.org/b/apollo-moon-flights/")
+        oai = ET.parse(os.path.join(out, "oai.xml")).getroot()
+        o = "{http://www.openarchives.org/OAI/2.0/}"
+        self.assertEqual(oai.find(f".//{o}baseURL").text, "https://gw.example.org/oai/example.org/b/oai.xml")
+        self.assertEqual(len(oai.findall(f".//{o}record")), 4)
+        self.assertEqual(len(ET.parse(os.path.join(out, "sitemap.xml")).getroot()), 5)
+        # A hostile maker reads as text on the page, and the folder is never written into twice.
+        self.assertEqual(self.run_quiet("catalogue", os.path.join(SIBLINGS, "box-fixtures", "mem"), out, "--address", "https://example.org/b")[0], 2)
+        folder = self.box({"memory.json": {"id": "B0", "name": "Box", "exportedAt": "2026-12-11T00:00:00Z", "madeBy": '"><script>x</script>'}})
+        self.assertEqual(self.run_quiet("web", folder, os.path.join(self.tmp, "w"), "--address", "https://e.org/x")[0], 0)
+        with open(os.path.join(self.tmp, "w", "index.html"), encoding="utf-8") as f:
+            page = f.read()
+        self.assertNotIn("<script>x", page)
+        self.assertIn('content="&quot;&gt;&lt;script&gt;x&lt;/script&gt;"', page)
+
     def test_compare_jsonld_matches_by_id_and_ignores_order(self):
         a = {"@graph": [{"@id": "x", "k": [1, 2], "n": 1.0}, {"@id": "y"}]}
         self.assertEqual(differences(a, {"@graph": [{"@id": "y"}, {"@id": "x", "k": [2, 1], "n": 1}]}), [])
@@ -1204,7 +1244,7 @@ class BoxCliTests(unittest.TestCase):
         self.assertFalse([n for n in data["names"] if n.startswith(html.VIEWER) or n in EXPORT])
         out = os.path.join(self.tmp, "site")
         self.assertEqual(self.run_quiet("viewer", out)[0], 0)
-        self.assertEqual(sorted(os.listdir(out)), sorted(("index.html",) + html.VIEWER_FILES))
+        self.assertEqual(sorted(os.listdir(out)), sorted(("index.html",) + html.VIEWER_FILES + ("desk.html", "desk.css", "desk.js", "record.js")))
 
     def test_a_boxs_own_index_html_is_kept(self):
         folder = self.box({"index.html": "<p>My page</p>", "index.html.meta.json": {"id": "A1", "type": "file", "title": "My page"}})

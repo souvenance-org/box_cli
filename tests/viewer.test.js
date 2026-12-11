@@ -128,3 +128,63 @@ test('a table with semicolons', () => {
   assert.deepStrictEqual(M.csv('Naam;Leeftijd\nOma;90\n', ';')[0], ['Naam', 'Leeftijd']);
   assert.strictEqual(M.separator('csv', 'Plantings, 2021 to 2024\n\nSoort;SLG;MBN\nBeuk;1;2\n'), ';');
 });
+
+test('the record: the same bytes as record.py, for every fixture, the sample and Boxes made to break it', async () => {
+  const R = require('../box_cli/viewer/record.js');
+  const { execFileSync } = require('node:child_process');
+  const os = require('node:os');
+  const ending = { datacite: '.datacite.xml', dc: '.oai_dc.xml', lom: '.lom.xml', inveniordm: '.inveniordm.json' };
+  for (const name of fs.readdirSync(path.join(FIXTURES, 'mem')).filter((n) => n.endsWith('.mem'))) {
+    const box = await read(path.join(FIXTURES, 'mem', name));
+    for (const [form, end] of Object.entries(ending)) {
+      const want = fs.readFileSync(path.join(FIXTURES, 'expected', name.replace(/\.mem$/, end)), 'utf8');
+      const made = await R.FORMS[form](box);
+      if (form === 'inveniordm') assert.deepStrictEqual(JSON.parse(made), JSON.parse(want), name + ' ' + form);
+      else assert.strictEqual(made, want, name + ' ' + form);
+    }
+  }
+  // Against record.py itself, with a DOI and with what a Box should not hold: every field, hostile text, no license.
+  const zip = (memory) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rec-')), box = path.join(dir, 'Box');
+    fs.mkdirSync(box);
+    const write = (n, v) => fs.writeFileSync(path.join(box, n), typeof v === 'string' ? v : JSON.stringify(v));
+    write('memory.json', memory);
+    write('a.md', ''); write('a.md.meta.json', { id: 'A1', type: 'note', title: 'a' });
+    write('s.url', 'https://example.org/s?a=1&b=2\n'); write('s.url.meta.json', { id: 'C1', type: 'link', title: 'Source & <more>' });
+    write('t.md', ''); write('t.md.meta.json', { id: 'C2', type: 'link', title: 't', originalURL: 'javascript:alert(1)' });
+    write('relations.jsonl', [{ id: 'R1', from: 'A1', to: 'C1', type: 'cites' }, { id: 'R2', from: 'A1', to: 'C2', type: 'cites' }].map((r) => JSON.stringify(r)).join('\n'));
+    return box;
+  };
+  const memories = [
+    { id: 'B0', name: 'A <b>"Box"</b> & \u000b more', exportedAt: '2026-12-11T08:30:00+01:00', madeBy: '<script>x</script>; a, b',
+      orcid: 'https://orcid.org/0000-0002-1825-0097', affiliation: 'A&B', ror: 'https://ror.org/04aj4c181', address: 'https://example.org/b',
+      license: 'https://creativecommons.org/licenses/by-sa/4.0/', summary: ' x & y < z ', language: 'en-GB', audience: 'A class',
+      subjects: [{ name: 'Jupiter', iri: 'http://www.wikidata.org/entity/Q319' }, 'Moons', { name: 'Moons' }, { iri: 'x' }], level: [3, 2, 2, 12], kind: 'talk' },
+    { id: 'B1', name: 'Bare', exportedAt: '2026-01-02T00:00:00Z', license: 'Ask me first.', level: 0, language: 'nl' },
+    { id: 'B2', name: 'Unsent' },
+  ];
+  for (const memory of memories) {
+    const folder = zip(memory);
+    const box = await M.open({ name: 'Box', names: listAll(folder), url: () => null,
+      read: async (n) => fs.readFileSync(path.join(path.dirname(folder), n)) });
+    for (const [form] of Object.entries(ending)) {
+      for (const doi of [null, '10.5072/zenodo.1']) {
+        let want;
+        try {
+          want = execFileSync('python3', ['-m', 'box_cli', 'record', folder, '--as', form].concat(doi ? ['--doi', doi] : []),
+            { cwd: path.join(__dirname, '..'), stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8');
+        } catch (error) { want = null; }
+        const made = await R.FORMS[form](box, doi);
+        if (form === 'inveniordm' && want) assert.deepStrictEqual(JSON.parse(made), JSON.parse(want), memory.name + ' ' + form);
+        else assert.strictEqual(made, want, memory.name + ' ' + form + ' ' + doi);
+      }
+    }
+    const py = JSON.parse(execFileSync('python3', ['-m', 'box_cli', 'record', folder, '--json'], { cwd: path.join(__dirname, '..') }).toString('utf8'));
+    assert.deepStrictEqual(await R.fields(box), py, memory.name + ' fields');
+  }
+  function listAll(folder) {
+    const out = [];
+    for (const n of fs.readdirSync(folder)) out.push('Box/' + n);
+    return out;
+  }
+});
