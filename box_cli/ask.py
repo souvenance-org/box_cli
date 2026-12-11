@@ -464,9 +464,14 @@ class Desk:
             classify = Classifier(box)
             if isinstance(meta.get("definition"), dict):
                 lines.append(f"Rule: a {title} is exactly {self._said(meta['definition'])}")
-                found = [t for t in self.things if t not in written and classify.verdict(meta["definition"], ("thing", t)) is True]
+                verdicts = {t: classify.verdict(meta["definition"], ("thing", t)) for t in self.things if t not in written}
+                found = [t for t in self.things if verdicts.get(t) is True]
                 more = f": {listed([self.title(t) for t in found])}" if found else ""
                 lines.append(f"The rule finds {len(found)} more in this Box{more}. They follow from the facts; the Box does not write them.")
+                unsure = sum(v is None for v in verdicts.values())
+                if unsure:
+                    # Never a silent no: a value that is not set, or a part of the rule this version does not read.
+                    lines.append(f"The rule leaves {unsure} undecided: the Box does not say enough of them, or a part of the rule cannot be read here.")
             conditions = [c for c in meta.get("conditions") if isinstance(c, dict)] if isinstance(meta.get("conditions"), list) else []
             if conditions:
                 lines.append(f"Every {title} also (the model's claim, not checked): " + "; ".join(self._said(c) for c in conditions))

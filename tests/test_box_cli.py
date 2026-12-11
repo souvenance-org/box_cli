@@ -395,6 +395,17 @@ class BoxCliTests(unittest.TestCase):
         self.assertEqual(desk.path("My margherita", "Italy", "yes")[0],
                          "My margherita to Italy, 3 steps: My margherita has topping Mozzarella slice. Mozzarella slice is a "
                          "Mozzarella. Mozzarella is at Italy.")
+        # What the rule cannot decide is counted, never passed over as a no: here a comparison this version does not read.
+        self.assertFalse(any("undecided" in line for line in cheap))
+        sidecar = os.path.join(top, "Cheap.md.meta.json")
+        with open(sidecar, encoding="utf-8") as f:
+            meta = json.load(f)
+        meta["definition"]["and"][1]["property"]["op"] = "sounds like"
+        with open(sidecar, "w", encoding="utf-8") as f:
+            json.dump(meta, f)
+        cheap = show("Cheap")
+        self.assertIn("The rule finds 0 more in this Box. They follow from the facts; the Box does not write them.", cheap)
+        self.assertIn("The rule leaves 2 undecided: the Box does not say enough of them, or a part of the rule cannot be read here.", cheap)
         # A tree that does not read is said so.
         self.assertEqual(desk._said({"and": [{"class": "nowhere"}, {"sum": 1}, {"not": 3}]}),
                          "(not in this Box) and (a part that cannot be read) and not (a part that cannot be read)")

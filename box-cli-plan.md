@@ -136,7 +136,8 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
   with the tools and not the files needs to say how far a fact can be trusted. `show` gives all the Box holds of one
   item, a class too: its note, a link's address, its values, its own text (RTF as its words, at most 4,000 characters),
   its relations with their notes and values, the sources it cites with their addresses, and for a class its
-  definition and conditions in words, the members the definition finds (as the crate writes them) and the quantified
+  definition and conditions in words, the members the definition finds (as the crate writes them; those it cannot
+  decide are counted, never passed over as a no) and the quantified
   relations of the class and of those it is a kind of, apart from its plain relations. `path` is the `path` command
   as a look-up (one `chain` for both), and says of a step that is a quantified relation that it is the model's claim.
   Both take an item's title or id. A name that is no title and fits several items is not guessed at: the hint names
