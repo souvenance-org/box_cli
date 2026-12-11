@@ -23,7 +23,8 @@ The export's `ro-crate-preview.html` reads without JavaScript. Beside it, `index
 as Records, Connect (graph and List) and Data, each with filter, group, show and sort. It works from `file://`, so a
 double-click on `index.html` in an unpacked Box is enough. A Box with an `index.html` of its own keeps it, and gets no
 viewer. `box-cli viewer` writes the same viewer as a page of its own that
-opens any `.mem` dropped on it, or `?box=<url of a .mem>` on a website.
+opens any `.mem` dropped on it, or `?box=<url of a .mem>` on a website. A Box on another site has to be on https, and
+that site has to allow it (`Access-Control-Allow-Origin`).
 
 To ask Claude about your Boxes: `box-cli mcp <boxes-dir>` is an MCP server on standard input and output. Claude
 looks up in the Boxes with eight tools, each by the Box's own names: `model` (its kinds of things, properties and
