@@ -18,6 +18,7 @@ The examples are the box-maker sample (`../box-maker/sample/Box maker sample.mem
   "madeBy": null,
   "license": "https://creativecommons.org/licenses/by/4.0/",
   "exportedAt": "2026-11-25T16:15:39Z",
+  "catalogue": {},
   "formatVersion": 3,
   "items": {"data": 1, "event": 1, "image": 1, "link": 1, "note": 7, "person": 1, "place": 1, "record": 3},
   "relations": 17,
@@ -30,6 +31,7 @@ The examples are the box-maker sample (`../box-maker/sample/Box maker sample.mem
 | Field | |
 |---|---|
 | `name`, `id`, `madeBy`, `license`, `exportedAt` | As in `memory.json` |
+| `catalogue` | What a catalogue asks of the Box (`Format.md` §2), as it reads: `summary`, `language`, `subjects` (each a `name` and, when it has one, an `iri`), `audience`, `level` (ISCED 2011 levels) and `kind`. A member the Box does not say, or that does not read, is left out |
 | `formatVersion` | The highest `schemaVersion` of the Box's sidecars and relations |
 | `items` | Item type → how many |
 | `relations`, `words`, `properties` | How many relations, relation words and value properties |

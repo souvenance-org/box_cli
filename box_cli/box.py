@@ -117,6 +117,45 @@ def uid(value):
     return str(value).upper()
 
 
+KINDS = ("course", "reference", "collection", "research", "talk")
+ISCED = ("Early childhood education", "Primary education", "Lower secondary education", "Upper secondary education",
+         "Post-secondary non-tertiary education", "Short-cycle tertiary education", "Bachelor or equivalent level",
+         "Master or equivalent level", "Doctoral or equivalent level")       # ISCED 2011, level 0 to 8
+CATALOGUE = ("summary", "language", "subjects", "audience", "level", "kind")
+
+
+def catalogue(memory):
+    """What a catalogue asks of a Box (Format.md §2, §10), each member as the format reads it: `summary` and
+    `audience` a text, `language` a BCP 47 tag, `subjects` a list of {name, iri?}, `level` a list of ISCED 2011 levels,
+    `kind` one of KINDS. What does not read so is left out, a part of a list alone when the rest reads."""
+    found = {}
+    for key in ("summary", "audience"):
+        if isinstance(memory.get(key), str) and memory[key].strip():
+            found[key] = memory[key].strip()
+    language = memory.get("language")
+    if isinstance(language, str) and re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*", language.strip()):
+        found["language"] = language.strip()
+    subjects = []
+    for subject in memory["subjects"] if isinstance(memory.get("subjects"), list) else []:
+        subject = {"name": subject} if isinstance(subject, str) else subject
+        if isinstance(subject, dict) and isinstance(subject.get("name"), str) and subject["name"].strip():
+            iri = subject.get("iri")
+            named = {"name": subject["name"].strip()}
+            if isinstance(iri, str) and re.fullmatch(r"https?://[^\s<>\"]+", iri):
+                named["iri"] = iri
+            if named not in subjects:
+                subjects.append(named)
+    if subjects:
+        found["subjects"] = subjects
+    levels = memory.get("level") if isinstance(memory.get("level"), list) else [memory.get("level")]
+    levels = sorted({n for n in levels if isinstance(n, int) and not isinstance(n, bool) and 0 <= n < len(ISCED)})
+    if levels:
+        found["level"] = levels
+    if memory.get("kind") in KINDS:
+        found["kind"] = memory["kind"]
+    return {key: found[key] for key in CATALOGUE if key in found}
+
+
 def plain(value):
     """A property's value as the format reads it (Format.md §4): a string, number or boolean, or a list of them from
     which anything else is dropped; None for what is no value (an object, null, a list left empty)."""

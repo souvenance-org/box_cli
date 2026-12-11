@@ -3,13 +3,16 @@ import datetime
 import ipaddress
 import re
 
-from .box import plain, several, types, uid
+from .box import CATALOGUE, catalogue, plain, several, types, uid
 
 ITEM_TYPES = {"note", "link", "image", "voice_memo", "person", "event", "place", "data", "pdf", "sketch",
               "sheet", "record", "file", "class"}
 RELATION_TYPES = {"contains_person", "at_place", "at_event", "is_source_for", "related", "reacted_with",
                   "with_person", "parent_of", "instance_of", "subclass_of", "cites"}
 SCHEMA_VERSION = 6
+HOW = {"summary": "a text", "audience": "a text", "language": "a language tag such as nl or en-GB",
+       "subjects": "a list of subjects, each with a name and, when it has one, an iri that is a web address",
+       "level": "ISCED 2011 levels, whole numbers from 0 to 8", "kind": "one of course, reference, collection, research, talk"}
 
 
 def fits(value, kind):
@@ -141,6 +144,20 @@ def findings(box):
             if found not in seen:
                 seen.add(found)
                 todo += box.kind_of.get(found, [])
+
+    # What a catalogue asks of the Box (Format.md §2): a member that is there and does not read as the format says,
+    # or a part of it: a subject without a name, an iri that is no web address, a level that is none.
+    def reads(key, written):
+        if key == "subjects" and isinstance(written, list):
+            parts = [catalogue({key: [x]}).get(key) for x in written]
+            return all(p and ("iri" in p[0]) == (isinstance(x, dict) and x.get("iri") is not None) for p, x in zip(parts, written))
+        if key == "level" and isinstance(written, list):
+            return all(catalogue({key: x}) for x in written)
+        return key in catalogue({key: written})
+
+    for key in CATALOGUE:
+        if box.memory.get(key) not in (None, []) and not reads(key, box.memory[key]):
+            out.append(("W12", "memory.json", f'"{key}" does not read: {HOW[key]}'))
 
     state = box.export_state()
     if state in ("missing", "stale"):

@@ -12,7 +12,7 @@ from urllib.parse import quote
 
 from . import cypher, diff, html, jsonld, mcp, sqlite, validate
 from .ask import chain
-from .box import EXPORT, Box, BoxError, entry_name, limits, uid
+from .box import EXPORT, ISCED, Box, BoxError, catalogue, entry_name, limits, uid
 
 IMAGES = (".jpg", ".jpeg", ".png", ".heic", ".gif", ".webp")
 WIDTH = 80      # plain output fits 80 columns (UC4); --json is never shortened
@@ -27,13 +27,18 @@ def info(args):
     words = sum("value" not in r for r in box.rows.values())
     data = {"name": box.memory.get("name"), "id": box.memory.get("id"), "madeBy": box.memory.get("madeBy"),
             "license": box.memory.get("license"), "exportedAt": box.memory.get("exportedAt"),
-            "formatVersion": box.format_version(),
+            "catalogue": catalogue(box.memory), "formatVersion": box.format_version(),
             "items": dict(sorted(collections.Counter(i["meta"]["type"] for i in box.items.values()).items())),
             "relations": len(box.relations), "words": words, "properties": len(box.rows) - words,
             "export": box.export_state()}
     if args.json:
         print(json.dumps(data, ensure_ascii=False, indent=2))
     else:
+        said = data.pop("catalogue")
+        for key, value in said.items():
+            # What a catalogue asks, a line each: subjects by name, levels as their numbers.
+            data[key] = ", ".join(s["name"] for s in value) if key == "subjects" \
+                else ", ".join(f"{n} {ISCED[n]}" for n in value) if key == "level" else value
         for key, value in data.items():
             if isinstance(value, dict):
                 value = ", ".join(f"{n} {k}" for k, n in value.items())
