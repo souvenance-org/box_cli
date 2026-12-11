@@ -142,6 +142,12 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
   as a look-up (one `chain` for both), and says of a step that is a quantified relation that it is the model's claim.
   Both take an item's title or id. A name that is no title and fits several items is not guessed at: the hint names
   them. They are box-cli's own, not Ask's. Not yet in a release: `mcp` in 0.1.4 has six tools.
+- For libraries (Souvenance `Design/Librarians.md`, pieces 4, 6 and 8; 2026-12-11): the librarian's desk
+  (`viewer/desk.html`, written by `box-cli viewer`), with `record.js`, a port of `record.py` tested to give its bytes;
+  `web` puts the records beside a Box's page with Signposting links, Highwire citation meta and a citation (`site.py`);
+  `catalogue` writes a folder of Boxes as a catalogue page with a schema.org DataCatalog, a sitemap and an OAI-PMH
+  static repository. Checked: html5lib, lxml well-formedness, the desk in headless Chrome. Not checked: the static
+  repository through a gateway or against its schema, a Signposting checker, search engines reading the catalogue.
 - A catalogue record from a Box (Souvenance `Design/Librarians.md`, piece 3; 2026-12-11): `record.py`, pure as the
   exports, and the `record` command. `fields(box, doi)` is the record with, for each field, the part of the Box it
   came from; `datacite` and `dublin_core` write it as DataCite XML (kernel 4) and as `oai_dc` (6.6). What the Box

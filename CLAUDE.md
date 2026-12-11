@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```
-python3 -m box_cli info|ls|show|validate|record|export|unpack|pack|web|mcp …   # run without installing
+python3 -m box_cli info|ls|show|validate|record|export|unpack|pack|web|catalogue|mcp …   # run without installing
 python3 -m unittest discover tests                 # all tests (runs the Node tests too, when node is there)
 node --test tests/                                 # the viewer's Box model alone
 python3 -m unittest tests.test_box_cli.BoxCliTests.test_exit_codes   # one test
@@ -60,6 +60,8 @@ The package is flat (the multi-package layout in plan §5.2 was not adopted):
   it came from, `datacite`, `dublin_core` and `lom` the same record as XML, built by hand so a port gives the same bytes
   (`box-fixtures/expected/<name>.datacite.xml`, `.oai_dc.xml`, `.lom.xml`), `inveniordm` the draft Zenodo takes (`.inveniordm.json`,
   the same after parsing). Pure as the exports. A field the Box does not say is empty, never guessed.
+- `site.py` — a Box, or a folder of them, on a web server (`web`, `catalogue`): Signposting and citation meta for a
+  Box's page, its citation, and a catalogue's page, sitemap and OAI-PMH static repository. Pure.
 - `ask.py` / `mcp.py` — `box-cli mcp <boxes-dir>`: `ask.Desk` is the app's Ask look-ups (`AskDesk` in Souvenance
   `App/Ask/AskTools.swift`: members, ranking, value, related) plus search (`Node.matches`), the model, and box-cli's
   own `show` (all of one item, a class's rule in words) and `path` (`chain`, which the `path` command uses), pure, each
@@ -77,7 +79,9 @@ The package is flat (the multi-package layout in plan §5.2 was not adopted):
   `viewer.js` (Records, Connect, Data), `viewer.css` (the website's look, everything under `.sv`), `index.html` (the
   standalone page). `html.viewer_files()` puts them and `box.js` into an export. No ES modules and no `fetch` of files
   beside the page: neither works from `file://`. Build the page from text nodes only; never `innerHTML` with Box
-  text. After changing it, refresh the website copy: `python3 -m box_cli viewer ../Website/souvenance/viewer`.
+  text. `desk.html`, `desk.js`, `desk.css` and `record.js` are the librarian's desk; `record.js` is the port of
+  `record.py` and must give the same bytes (`tests/viewer.test.js` holds it to the expected files and to `record.py`).
+  After changing it, refresh the website copy: `python3 -m box_cli viewer ../Website/souvenance/viewer`.
 
 Hidden files (any path part starting with `.`) are not part of a Box and are excluded from items and digest.
 
