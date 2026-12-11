@@ -3,12 +3,13 @@
     python3 tools/check_records.py [box.mem …]
 
 Without Boxes it checks the box-maker sample and ../box-fixtures/mem/*.mem. The DataCite record, without a DOI and
-with one, is validated against DataCite's own XML schemas. The InvenioRDM draft is held to InvenioRDM's own lists: the
+with one, is validated against DataCite's own XML schemas, the LOM record against the strict schema of IEEE LOM's
+XML binding (lomv1.0, the copy ILIAS carries: IEEE's own address no longer serves it). The InvenioRDM draft is held to InvenioRDM's own lists: the
 keys its record schema allows, the ids of its vocabularies (resource type, relation, license, language) and its
 checks of identifiers (idutils). That is not a repository accepting it: only a deposit in a sandbox shows that.
 
-The first run makes tools/.venv, installs lxml and idutils from PyPI and clones DataCite's schema repository and
-invenio-rdm-records from GitHub into it, so it needs the network. Exit 0 when every record passes, 1 otherwise.
+The first run makes tools/.venv, installs lxml and idutils from PyPI and clones DataCite's schema repository,
+invenio-rdm-records and the LOM schema's folder of ILIAS from GitHub into it, so it needs the network. Exit 0 when every record passes, 1 otherwise.
 """
 import glob
 import json
@@ -26,6 +27,8 @@ PINNED = ["lxml==6.2.1", "idutils==1.7.2"]
 SCHEMAS = os.path.join(VENV, "datacite-schema")       # https://github.com/datacite/schema
 KERNELS = ["4.4", "4.5", "4.6", "4.7"]                # the record uses nothing newer than 4.4; 4.6 is the one it names
 RDM = os.path.join(VENV, "invenio-rdm-records")       # https://github.com/inveniosoftware/invenio-rdm-records
+ILIAS = os.path.join(VENV, "ilias")                   # https://github.com/ILIAS-eLearning/ILIAS, one folder of it
+LOM_XSD = "vendor/ilias/Scorm2004/xsd/ieeelom_100"    # lom.xsd with unique/strict, vocab/strict and extend/strict
 
 
 def draft_problems(paths):
@@ -66,13 +69,15 @@ def draft_problems(paths):
 
 
 def problems(kernel, paths):
-    """Run inside the venv: each record against one kernel's metadata.xsd, one line per problem."""
+    """Run inside the venv: each record against one kernel's metadata.xsd, or LOM's lom.xsd, one line per problem."""
     from lxml import etree
-    schema = etree.XMLSchema(etree.parse(os.path.join(SCHEMAS, "source", "meta", f"kernel-{kernel}", "metadata.xsd")))
+    xsd = os.path.join(ILIAS, LOM_XSD, "lom.xsd") if kernel == "LOM" \
+        else os.path.join(SCHEMAS, "source", "meta", f"kernel-{kernel}", "metadata.xsd")
+    schema = etree.XMLSchema(etree.parse(xsd))
     for path in paths:
         if not schema.validate(etree.parse(path)):
             for error in schema.error_log:
-                print(f"{os.path.basename(path)}: kernel {kernel}, line {error.line}: {error.message}")
+                print(f"{os.path.basename(path)}: {kernel}, line {error.line}: {error.message}")
 
 
 def main():
@@ -87,6 +92,11 @@ def main():
     for folder, source in ((SCHEMAS, "https://github.com/datacite/schema"), (RDM, "https://github.com/inveniosoftware/invenio-rdm-records")):
         if not os.path.isdir(folder):
             subprocess.run(["git", "clone", "--quiet", "--depth", "1", source, folder], check=True)
+    if not os.path.isdir(ILIAS):
+        # ILIAS is large: only the tree, then the one folder.
+        subprocess.run(["git", "clone", "--quiet", "--depth", "1", "--filter=blob:none", "--sparse",
+                        "https://github.com/ILIAS-eLearning/ILIAS", ILIAS], check=True)
+        subprocess.run(["git", "-C", ILIAS, "sparse-checkout", "set", LOM_XSD], check=True)
     boxes = sys.argv[1:] or [os.path.join(SIBLINGS, "box-maker", "sample", "Box maker sample.mem")] \
         + sorted(glob.glob(os.path.join(SIBLINGS, "box-fixtures", "mem", "*.mem")))
     sys.path.insert(0, REPO)
@@ -116,6 +126,16 @@ def main():
                                capture_output=True, text=True, check=True).stdout
         failed = failed or bool(found)
         print(found, end="") if found else print(f"InvenioRDM's schema keys, vocabularies and identifier checks: {len(drafts)} drafts pass")
+        learning = []
+        for n, path in enumerate(boxes):
+            for doi in (None, "10.5072/example." + str(n)):
+                learning.append(os.path.join(work, f"{os.path.basename(path)}{' with a DOI' if doi else ''}.lom.xml"))
+                with open(learning[-1], "wb") as f:
+                    f.write(record.lom(Box(path), doi))
+        found = subprocess.run([PYTHON, os.path.abspath(__file__), "--problems", "LOM", *learning],
+                               capture_output=True, text=True, check=True).stdout
+        failed = failed or bool(found)
+        print(found, end="") if found else print(f"IEEE LOM, the strict schema: {len(learning)} records valid")
         for kernel in KERNELS:
             found = subprocess.run([PYTHON, os.path.abspath(__file__), "--problems", kernel, *made],
                                    capture_output=True, text=True, check=True).stdout

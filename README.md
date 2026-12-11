@@ -49,8 +49,9 @@ marks file names as UTF-8, and a name with an accent or a dash arrives garbled o
 
 For a repository's catalogue: `box-cli record box.mem` lists what its form asks (title, maker, license, subjects,
 language, references and more), each with the part of the Box it came from, and what the Box does not say as an empty
-field. `--as datacite` writes that record as DataCite XML, `--as dc` as Dublin Core, `--as inveniordm` as the draft
-Zenodo and other InvenioRDM repositories take; `--doi` adds the DOI the repository gave.
+field. `--as datacite` writes that record as DataCite XML, `--as dc` as Dublin Core, `--as lom` as IEEE LOM for
+catalogues of learning material, `--as inveniordm` as the draft Zenodo and other InvenioRDM repositories take; `--doi`
+adds the DOI the repository gave.
 
 Without installing: `python3 -m box_cli …` from this folder. Tests: `python3 -m unittest discover tests`.
 
@@ -60,8 +61,8 @@ Compare two exports after parsing: `python3 tools/compare_jsonld.py a.json b.jso
 Check the exports with a JSON-LD processor (pyld), the RO-Crate 1.3 validator and an HTML5 parser (html5lib): `python3 tools/check_exports.py
 [--severity recommended]`. The first run installs both in `tools/.venv` and needs the network.
 
-Check the DataCite records against DataCite's schemas (lxml), and the InvenioRDM drafts against InvenioRDM's own
-vocabularies and identifier checks: `python3 tools/check_records.py`.
+Check the DataCite and LOM records against their XML schemas (lxml), and the InvenioRDM drafts against InvenioRDM's
+own vocabularies and identifier checks: `python3 tools/check_records.py`.
 
 The plan is `box-cli-plan.md`, the terms `vocabulary.md` and `context.jsonld`.
 
