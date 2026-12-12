@@ -508,6 +508,13 @@ def main(argv=None):
     except BoxError as error:
         print(f"box-cli: {error}", file=sys.stderr)
         return 3
+    except BrokenPipeError:
+        # The reader closed the pipe (`head`, `less`, `grep -m1`): a Unix tool ends quietly there, so no message and
+        # exit 0. Standard output is pointed at /dev/null, or the interpreter's last flush raises again at exit.
+        silent = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(silent, sys.stdout.fileno())
+        os.close(silent)
+        return 0
     except (OSError, zipfile.BadZipFile) as error:
         print(f"box-cli: {error}", file=sys.stderr)
         return 3
