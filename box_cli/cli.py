@@ -301,6 +301,9 @@ def pack(args):
         hint = f"; the Box folder is {inside[0]}" if len(inside) == 1 else \
                f"; the Box folders in it are {', '.join(inside)}" if inside else ""
         raise BoxError(f"{args.box}: no memory.json, so not a Box folder{hint}")
+    for rule, where, message in box.findings:
+        if rule == "E01":       # a Box without its name and id is no Box to send (#17)
+            raise BoxError(f"{args.box}: {where}: {message}; box-cli validate tells what else")
     made = {} if args.no_export else exported(box)
     if made:
         warn_heic(box)

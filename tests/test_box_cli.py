@@ -1071,8 +1071,9 @@ class BoxCliTests(unittest.TestCase):
                 self.assertEqual(read(Box(folder + ".mem")), read(Box(path)))
                 self.assertEqual(diff.changes(Box(path), Box(folder + ".mem")), [])     # UC5
 
-    def test_pack_refuses_a_folder_that_is_not_a_box_and_names_the_one_inside(self):
+    def test_pack_refuses_a_folder_that_is_not_a_box_and_names_the_ones_inside(self):
         # unpack makes the Box folder inside the folder it is given: packing that one gave a Box without a name (#10).
+        # Nor is a memory.json without its id and name a Box to send (E01).
         out = os.path.join(self.tmp, "unpacked")
         self.assertEqual(self.run_quiet("unpack", APP_MADE[0], out)[0], 0)
         folder = os.path.join(out, Box(APP_MADE[0]).root_name)
@@ -1080,13 +1081,30 @@ class BoxCliTests(unittest.TestCase):
         with contextlib.redirect_stderr(said):
             self.assertEqual(main(["pack", out, "-o", os.path.join(self.tmp, "repacked.mem")]), 3)
         self.assertEqual(said.getvalue(), f"box-cli: {out}: no memory.json, so not a Box folder; the Box folder is {folder}\n")
-        self.assertEqual(os.listdir(self.tmp), ["unpacked"], "nothing was written")
         empty = os.path.join(self.tmp, "empty")
         os.makedirs(empty)
         said = io.StringIO()
         with contextlib.redirect_stderr(said):
             self.assertEqual(main(["pack", empty]), 3)
         self.assertEqual(said.getvalue(), f"box-cli: {empty}: no memory.json, so not a Box folder\n")
+        two = os.path.join(self.tmp, "two")
+        for path in APP_MADE[:2]:
+            self.assertEqual(self.run_quiet("unpack", path, two)[0], 0)
+        named = ", ".join(os.path.join(two, Box(p).root_name) for p in APP_MADE[:2])
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            self.assertEqual(main(["pack", two]), 3)
+        self.assertEqual(said.getvalue(), f"box-cli: {two}: no memory.json, so not a Box folder; the Box folders in it are {named}\n")
+        for memory in ('{"id": "B0"}', "{"):
+            with self.subTest(memory):
+                os.makedirs(empty, exist_ok=True)
+                with open(os.path.join(empty, "memory.json"), "w", encoding="utf-8") as f:
+                    f.write(memory)
+                said = io.StringIO()
+                with contextlib.redirect_stderr(said):
+                    self.assertEqual(main(["pack", empty]), 3, "E01: no Box to send")
+                self.assertIn(f"box-cli: {empty}: memory.json: ", said.getvalue())
+        self.assertEqual(sorted(os.listdir(self.tmp)), ["empty", "two", "unpacked"], "nothing was written")
         self.assertEqual(self.run_quiet("pack", folder, "-o", os.path.join(self.tmp, "repacked.mem"))[0], 0)
         self.assertEqual(diff.changes(Box(APP_MADE[0]), Box(os.path.join(self.tmp, "repacked.mem"))), [])
 
