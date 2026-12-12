@@ -1382,6 +1382,24 @@ class BoxCliTests(unittest.TestCase):
         self.assertEqual(done.exception.code, 0)
         self.assertEqual(out.getvalue(), f"box-cli {box_cli.__version__}\n")
 
+    def test_a_closed_pipe_ends_quietly(self):
+        """A downstream `head` closes the pipe: the export ends with no error message and exit 0 (issue #14)."""
+        folder = self.box({})
+        read, write = os.pipe()
+        os.close(read)                      # the reader has gone, as after `head`
+        saved = os.dup(1)
+        os.dup2(write, 1)
+        os.close(write)
+        errors = io.StringIO()
+        try:
+            with contextlib.redirect_stderr(errors):
+                code = main(["export", folder, "--stdout", "jsonld"])
+        finally:
+            os.dup2(saved, 1)
+            os.close(saved)
+        self.assertEqual(code, 0)
+        self.assertEqual(errors.getvalue(), "")
+
     def test_exit_codes(self):
         self.assertEqual(main(["validate", SAMPLE]), 0)
         self.assertEqual(main(["validate", "--strict", SAMPLE]), 1)
