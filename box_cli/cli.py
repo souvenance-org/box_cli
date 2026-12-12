@@ -295,6 +295,12 @@ def pack(args):
     if not os.path.isdir(args.box):
         raise BoxError(f"{args.box}: not a Box folder")
     box = Box(args.box)
+    if "memory.json" not in box.names:
+        # unpack makes the Box folder inside the folder it is given: packing that one gave a Box without a name.
+        inside = [p for p in boxes(args.box) if os.path.isdir(p)]
+        hint = f"; the Box folder is {inside[0]}" if len(inside) == 1 else \
+               f"; the Box folders in it are {', '.join(inside)}" if inside else ""
+        raise BoxError(f"{args.box}: no memory.json, so not a Box folder{hint}")
     made = {} if args.no_export else exported(box)
     if made:
         warn_heic(box)

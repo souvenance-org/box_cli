@@ -1071,6 +1071,25 @@ class BoxCliTests(unittest.TestCase):
                 self.assertEqual(read(Box(folder + ".mem")), read(Box(path)))
                 self.assertEqual(diff.changes(Box(path), Box(folder + ".mem")), [])     # UC5
 
+    def test_pack_refuses_a_folder_that_is_not_a_box_and_names_the_one_inside(self):
+        # unpack makes the Box folder inside the folder it is given: packing that one gave a Box without a name (#10).
+        out = os.path.join(self.tmp, "unpacked")
+        self.assertEqual(self.run_quiet("unpack", APP_MADE[0], out)[0], 0)
+        folder = os.path.join(out, Box(APP_MADE[0]).root_name)
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            self.assertEqual(main(["pack", out, "-o", os.path.join(self.tmp, "repacked.mem")]), 3)
+        self.assertEqual(said.getvalue(), f"box-cli: {out}: no memory.json, so not a Box folder; the Box folder is {folder}\n")
+        self.assertEqual(os.listdir(self.tmp), ["unpacked"], "nothing was written")
+        empty = os.path.join(self.tmp, "empty")
+        os.makedirs(empty)
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            self.assertEqual(main(["pack", empty]), 3)
+        self.assertEqual(said.getvalue(), f"box-cli: {empty}: no memory.json, so not a Box folder\n")
+        self.assertEqual(self.run_quiet("pack", folder, "-o", os.path.join(self.tmp, "repacked.mem"))[0], 0)
+        self.assertEqual(diff.changes(Box(APP_MADE[0]), Box(os.path.join(self.tmp, "repacked.mem"))), [])
+
     def test_diff_finds_each_kind_of_edit(self):
         main_quiet = lambda *argv: self.run_quiet(*argv)[0]
         folder = os.path.join(self.tmp, "Box maker sample")
