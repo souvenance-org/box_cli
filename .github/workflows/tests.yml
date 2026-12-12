@@ -14,7 +14,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.9", "3.x"]     # the oldest pyproject.toml allows, and the newest
+        python: ["3.9", "3"]     # the oldest pyproject.toml allows, and the newest
+    # Python's own images: setup-python has no 3.9 for the runner's Ubuntu.
+    container: python:${{ matrix.python }}
     steps:
       # The tests need box-maker and box-fixtures cloned beside this repository (CLAUDE.md).
       - uses: actions/checkout@v4
@@ -28,12 +30,11 @@ jobs:
         with:
           repository: souvenance-org/box-fixtures
           path: box-fixtures
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
       - uses: actions/setup-node@v4     # the viewer's model is tested with Node
         with:
           node-version: lts/*
       - name: All tests
         working-directory: box_cli
-        run: python -m unittest discover -v tests
+        run: |
+          python --version
+          python -m unittest discover -v tests
