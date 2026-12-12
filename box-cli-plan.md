@@ -34,8 +34,8 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
 - M1: `unpack` extracts the Box folder as it is in the zip (skipping `__MACOSX/` and `._` entries, with the
   limits of `Format.md` §10 rule 1); it does not merge like the app. `pack` gives each entry its file's
   modified time; it puts a fresh export in the zip and leaves the folder as it is (4.1: never write to the
-  input), and refuses what `unpack` would refuse, and a folder without `memory.json`, naming the Box folder in it
-  (issue 10: `unpack` makes the Box folder inside the folder it is given). M1 is done when unpack then pack keeps every byte of every file of every `.mem` fixture, and
+  input), and refuses what `unpack` would refuse, a folder without `memory.json`, naming the Box folder in it
+  (issue 10: `unpack` makes the Box folder inside the folder it is given), and a Box with E01. M1 is done when unpack then pack keeps every byte of every file of every `.mem` fixture, and
   `box-cli` reads each package as `../box-fixtures/expected/mem.json` records.
 - M3: each term's meaning sits beside it in the table in `box_cli/jsonld.py`, which gives both `context.jsonld` and
   the vocabulary definitions block; a test checks the table against `vocabulary.md`. The expected exports go to
