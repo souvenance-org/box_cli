@@ -14,8 +14,8 @@ repository: `pip install git+https://github.com/souvenance-org/box_cli`.
     box-cli diff <a> <b>               what changed between two Boxes; exit 1 when they differ
     box-cli validate <box>… [--strict] check Boxes; exit 1 on errors (with --strict, on warnings too)
     box-cli export <box> --in-place    add ro-crate-metadata.json and ro-crate-preview.html to the Box
-    box-cli unpack <box.mem> <dir>     extract the Box folder into dir
-    box-cli pack <folder> [-o OUT.mem] [--no-export]   zip a Box folder, with a fresh export inside
+    box-cli unpack <box.mem> <dir>     extract the Box folder into dir, as dir/<Box name>; prints that folder
+    box-cli pack <folder> [-o OUT.mem] [--no-export]   zip a Box folder (the one unpack prints), with a fresh export
     box-cli ro-crate <box> [-o OUT.zip]   zip a Box as an RO-Crate for an archive: the crate at the zip's root
     box-cli web <box> <dir> [--address URL]   a folder to put on a web server at the Box's address
     box-cli viewer <dir>               write the standalone Box viewer (index.html) into dir
@@ -47,6 +47,11 @@ address along. box-cli uploads nothing, and writes only into a new or empty fold
 once uploaded.
 
 To keep a Box in git: `box-cli unpack`, edit or review, `box-cli pack`; `box-cli diff old.mem new.mem` lists what changed.
+`unpack` makes the Box folder inside the folder you give it, and prints it: that printed folder is the one to pack.
+
+    box-cli unpack apollo.mem work          # prints work/Apollo Moon flights
+    box-cli pack "work/Apollo Moon flights" -o apollo-repacked.mem
+    box-cli diff apollo.mem apollo-repacked.mem
 
 To deposit a Box in Zenodo or another repository: `box-cli ro-crate box.mem` writes `box.zip`, which those tools
 recognise as an RO-Crate. Zip a Box by hand with Python, not the Mac's `zip` or Finder: they leave out the flag that
