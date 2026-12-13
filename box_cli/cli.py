@@ -35,6 +35,11 @@ def info(args):
     if args.json:
         print(json.dumps(data, ensure_ascii=False, indent=2))
     else:
+        # What the counts count, so info, the MCP model and the viewer can be told apart (#15).
+        classed = sum(r.get("type") in ("instance_of", "subclass_of") for r in box.relations)
+        if classed:
+            data["relations"] = f'{data["relations"]}, of which {classed} say what kind an item is (is a, is a kind of)'
+        data["words"] = f'{data["words"]} of the Box\'s own, besides the built-in ones'
         said = data.pop("catalogue")
         for key, value in said.items():
             # What a catalogue asks, a line each: subjects by name, levels as their numbers.

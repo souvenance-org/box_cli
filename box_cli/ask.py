@@ -607,7 +607,9 @@ class Desk:
         def described(p):
             return f"{p['name']} ({p['kind']}{', ' + p['unit'] if p['unit'] else ''})"
 
-        lines = [f"Box: {self.name}. {len(box.items)} items, {sum(w['count'] for w in self.words.values())} relations between them."]
+        classed = sum(r.get("type") in IS_A for r in box.relations)
+        lines = [f"Box: {self.name}. {len(box.items)} items, {sum(w['count'] for w in self.words.values())} relations between them"
+                 + (f", besides {classed} that say what kind of thing an item is (is a, is a kind of)." if classed else ".")]
         if isinstance(box.memory.get("license"), str) and box.memory["license"]:
             lines.append(f"License: {box.memory['license']}")
         lines.append("Kinds of things (a class, or a type of item), with how many there are and their properties:")

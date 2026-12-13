@@ -1297,6 +1297,15 @@ class BoxCliTests(unittest.TestCase):
         result = subprocess.run(["node", "--test", os.path.join(HERE, "viewer.test.js")], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout[-3000:] + result.stderr[-2000:])
 
+    def test_the_counts_say_what_they_count(self):
+        # info counts every relation, the MCP model those between items: each says how the two meet (#15).
+        out = self.run_quiet("info", SAMPLE)[1]
+        self.assertIn("relations:     17, of which 7 say what kind an item is (is a, is a kind of)\n", out)
+        self.assertIn("words:         3 of the Box's own, besides the built-in ones\n", out)
+        first = Desk(Box(SAMPLE)).model()[0].splitlines()[0]
+        self.assertTrue(first.endswith("10 relations between them, besides 7 that say what kind of thing an item is "
+                                       "(is a, is a kind of)."), first)
+
     def test_exit_codes(self):
         self.assertEqual(main(["validate", SAMPLE]), 0)
         self.assertEqual(main(["validate", "--strict", SAMPLE]), 1)
