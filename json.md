@@ -34,7 +34,7 @@ The examples are the box-maker sample (`../box-maker/sample/Box maker sample.mem
 | `catalogue` | What a catalogue asks of the Box (`Format.md` §2), as it reads: `summary`, `language`, `subjects` (each a `name` and, when it has one, an `iri`), `audience`, `level` (ISCED 2011 levels) and `kind`. A member the Box does not say, or that does not read, is left out |
 | `formatVersion` | The highest `schemaVersion` of the Box's sidecars and relations |
 | `items` | Item type → how many |
-| `relations`, `words`, `properties` | How many relations, relation words and value properties |
+| `relations`, `words`, `properties` | How many relations (every one, "is a" and "is a kind of" included), the Box's own relation words (in `relation-labels.json`; the built-in ones, such as "is in", are not counted) and value properties |
 | `export` | `missing`, `current`, `stale`, or `unknown` when the export carries no digest |
 
 ## `box-cli ls <box> [--type T] [--class C] --json`

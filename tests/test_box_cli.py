@@ -13,6 +13,7 @@ import unittest
 import xml.etree.ElementTree as ET
 import zipfile
 
+import box_cli
 from box_cli import cypher, diff, html, jsonld, record, sqlite, validate
 from box_cli import box as box_module
 from box_cli.ask import Desk
@@ -1108,6 +1109,60 @@ class BoxCliTests(unittest.TestCase):
         self.assertEqual(self.run_quiet("pack", folder, "-o", os.path.join(self.tmp, "repacked.mem"))[0], 0)
         self.assertEqual(diff.changes(Box(APP_MADE[0]), Box(os.path.join(self.tmp, "repacked.mem"))), [])
 
+    def test_ro_crate_and_web_refuse_what_pack_refuses(self):
+        # What goes to an archive or a web server is a Box with its id and name, as for pack (#17, #19).
+        out = os.path.join(self.tmp, "unpacked")
+        self.assertEqual(self.run_quiet("unpack", APP_MADE[0], out)[0], 0)
+        folder = os.path.join(out, Box(APP_MADE[0]).root_name)
+        nameless = os.path.join(self.tmp, "nameless")
+        os.makedirs(nameless)
+        with open(os.path.join(nameless, "memory.json"), "w", encoding="utf-8") as f:
+            f.write('{"id": "B0"}')
+        nameless_mem = os.path.join(self.tmp, "nameless.mem")
+        with zipfile.ZipFile(nameless_mem, "w") as z:
+            z.writestr("Box/memory.json", '{"id": "B0"}')
+        crate = os.path.join(self.tmp, "crate.zip")
+        with open(crate, "wb") as f:
+            f.write(b"before")
+        cases = {out: f"box-cli: {out}: no memory.json, so not a Box folder; the Box is {folder}\n",
+                 nameless: f"box-cli: {nameless}: memory.json: ", nameless_mem: f"box-cli: {nameless_mem}: memory.json: "}
+        for given, message in cases.items():
+            for argv in (["ro-crate", given, "-o", crate], ["web", given, os.path.join(self.tmp, "site"),
+                                                            "--address", "https://example.org/box/"]):
+                with self.subTest(argv):
+                    said = io.StringIO()
+                    with contextlib.redirect_stderr(said):
+                        self.assertEqual(main(argv), 3)
+                    self.assertTrue(said.getvalue().startswith(message), said.getvalue())
+        # Nor does export --in-place write into either nameless Box.
+        for given in (nameless, nameless_mem):
+            with self.subTest(given):
+                before = sorted(os.listdir(nameless)), os.path.getmtime(nameless_mem)
+                said = io.StringIO()
+                with contextlib.redirect_stderr(said):
+                    self.assertEqual(main(["export", given, "--in-place"]), 3)
+                self.assertTrue(said.getvalue().startswith(f"box-cli: {given}: memory.json: "), said.getvalue())
+                self.assertEqual((sorted(os.listdir(nameless)), os.path.getmtime(nameless_mem)), before)
+        with open(crate, "rb") as f:
+            self.assertEqual(f.read(), b"before", "an existing crate is left as it was")
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "site")))
+        self.assertFalse(any(n.endswith(".partial") for n in os.listdir(self.tmp)))
+        # A catalogue leaves the nameless Box out and publishes the rest.
+        boxes_dir = os.path.join(self.tmp, "boxes")
+        os.makedirs(boxes_dir)
+        shutil.copy(nameless_mem, boxes_dir)
+        shutil.copy(APP_MADE[0], boxes_dir)
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            self.assertEqual(main(["catalogue", boxes_dir, os.path.join(self.tmp, "cat"), "--address", "https://example.org/"]), 0)
+        self.assertIn("nameless.mem: memory.json: ", said.getvalue())
+        self.assertIn("(left out)", said.getvalue())
+        with open(os.path.join(self.tmp, "cat", "catalogue.json"), encoding="utf-8") as f:
+            self.assertEqual(len(json.load(f)), 1)
+        # The Box folder itself still makes its crate.
+        self.assertEqual(self.run_quiet("ro-crate", folder, "-o", crate)[0], 0)
+        self.assertEqual(Box(crate).memory["id"], Box(APP_MADE[0]).memory["id"])
+
     def test_diff_finds_each_kind_of_edit(self):
         main_quiet = lambda *argv: self.run_quiet(*argv)[0]
         folder = os.path.join(self.tmp, "Box maker sample")
@@ -1312,6 +1367,20 @@ class BoxCliTests(unittest.TestCase):
             self.assertLess(keys.index(name), keys.index("sourceApp"))
         relations = [line.strip() for line in lines if line.startswith("  ")]
         self.assertEqual(relations, sorted(relations, key=str.casefold))
+    def test_the_counts_say_what_they_count(self):
+        # info counts every relation, the MCP model those between items: each says how the two meet (#15).
+        out = self.run_quiet("info", SAMPLE)[1]
+        self.assertIn("relations:     17, of which 7 say what kind an item is (is a, is a kind of)\n", out)
+        self.assertIn("words:         3 of the Box's own, besides the built-in ones\n", out)
+        first = Desk(Box(SAMPLE)).model()[0].splitlines()[0]
+        self.assertTrue(first.endswith("10 relations between them, besides 7 that say what kind of thing an item is "
+                                       "(is a, is a kind of)."), first)
+    def test_version(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as done:
+            main(["--version"])
+        self.assertEqual(done.exception.code, 0)
+        self.assertEqual(out.getvalue(), f"box-cli {box_cli.__version__}\n")
 
     def test_exit_codes(self):
         self.assertEqual(main(["validate", SAMPLE]), 0)
