@@ -19,6 +19,15 @@ jobs:
     container: python:${{ matrix.python }}
     steps:
       # The tests need box-maker and box-fixtures cloned beside this repository (CLAUDE.md).
+      # A change that needs a change in box-fixtures too: the branch of the same name there, if it has one, else main.
+      - name: box-fixtures's branch
+        id: other
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          if git ls-remote --exit-code --heads https://github.com/souvenance-org/box-fixtures "$BRANCH" > /dev/null; then
+            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
         with:
           path: box_cli
@@ -30,6 +39,7 @@ jobs:
         with:
           repository: souvenance-org/box-fixtures
           path: box-fixtures
+          ref: ${{ steps.other.outputs.ref }}
       - uses: actions/setup-node@v4     # the viewer's model is tested with Node
         with:
           node-version: lts/*
