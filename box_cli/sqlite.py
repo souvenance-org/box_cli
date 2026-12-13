@@ -7,10 +7,11 @@ import os
 import sqlite3
 import tempfile
 
-from .box import place as place_of, plain, reads, several, types, uid
+from .box import catalogue, place as place_of, plain, reads, several, types, uid
 from .jsonld import ics_dates, urn
 
-TABLES = """CREATE TABLE box (id TEXT PRIMARY KEY, name TEXT, license TEXT);
+TABLES = """CREATE TABLE box (id TEXT PRIMARY KEY, name TEXT, license TEXT, summary TEXT, language TEXT, audience TEXT, kind TEXT, level TEXT);
+CREATE TABLE subjects (name TEXT NOT NULL, iri TEXT);
 CREATE TABLE items (id TEXT PRIMARY KEY, title TEXT NOT NULL, type TEXT NOT NULL, created TEXT, modified TEXT, note TEXT, url TEXT, latitude REAL, longitude REAL, start TEXT, "end" TEXT, iri TEXT);
 CREATE TABLE tags (item TEXT NOT NULL REFERENCES items(id), tag TEXT NOT NULL);
 CREATE TABLE classes (item TEXT NOT NULL REFERENCES items(id), class TEXT NOT NULL REFERENCES items(id));
@@ -68,8 +69,13 @@ def values(box, table, owner, properties):
 def statements(box):
     yield from TABLES.splitlines()
     memory = box.memory
-    yield (f"INSERT INTO box VALUES ({literal(urn(memory.get('id') or box.root_name))}, {literal(memory.get('name') or box.root_name)}, "
-           f"{literal(text(memory.get('license')))});")
+    said = catalogue(memory)     # what a catalogue asks (Format.md §10); a level list as JSON, as `choices` is
+    cells = [urn(memory.get('id') or box.root_name), memory.get('name') or box.root_name, text(memory.get('license')),
+             said.get("summary"), said.get("language"), said.get("audience"), said.get("kind"),
+             json.dumps(said["level"]) if "level" in said else None]
+    yield f"INSERT INTO box VALUES ({', '.join(literal(c) for c in cells)});"
+    for subject in said.get("subjects", []):
+        yield f"INSERT INTO subjects VALUES ({literal(subject['name'])}, {literal(subject.get('iri'))});"
     for i in sorted(box.items):
         item = box.items[i]
         meta = item["meta"]

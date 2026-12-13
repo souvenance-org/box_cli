@@ -170,7 +170,10 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
   `keywords`, and a known license its SPDX `identifier`. None needs a term of the Box's own, and all are optional, so
   the vocabulary and the profile version stay. Run on the Apollo fixture, rocrate-inveniordm 2.2.0 now fills the
   description, subjects, language, version and the license's link; it reads no references, audience, level or kind.
-  The preview, the SQL and the Cypher do not say them yet. The app's port (`ROCrate.swift`) must give the same root.
+  The app's port (`ROCrate.swift`) must give the same root. Since 0.2.0 (2026-12-13) the preview says them under the
+  header (the summary in the Box's language, then kind, language, ISCED levels, audience and subjects, a subject with
+  an `iri` as a link), the SQL in the `box` table (the levels as JSON) and a `subjects` table (`name`, `iri`), and the
+  Cypher on the `Box` node, a subject as a `Subject` node (by name, with its `iri`) the Box points to with `SUBJECT`.
 
 ## 0. How to use this plan
 
@@ -743,17 +746,17 @@ SQLite export, once on this list, are built: see the Status.
 
 ## 8. Questions for Bas, most important first
 
-1. **App-made Boxes.** Which item types, relation types and sidecar fields does the app write beyond the ones
+1. **App-made Boxes.** *Answered: `../box-fixtures/Format.md` and `../box-fixtures/mem/`; see the Status.* Which item types, relation types and sidecar fields does the app write beyond the ones
    in 6.1? Two or three real Boxes as fixtures would answer most of it (Apollo, and one using every kind of
    item). M0 waits on this.
-2. **Unknown files.** Does Souvenance keep, drop or choke on files it does not know when it opens a `.mem`?
+2. **Unknown files.** *Answered: the app skips the two export files; see the Status.* Does Souvenance keep, drop or choke on files it does not know when it opens a `.mem`?
    D1 depends on "ignores them".
 3. **Zip layout.** *Answered: accepted, the unpacked folder is the RO-Crate; see the Status.* RO-Crate 1.3 expects `ro-crate-metadata.json` at the root of a zip. A `.mem` has one
    folder inside, so the unpacked folder is an RO-Crate and the `.mem` itself is not. Options: accept that;
    or add `box-cli export --crate OUT.zip` for repositories; or change the `.mem` layout in the app.
 4. **Language.** *Answered: Python.* Python is assumed (D8). If the app's format code is Swift and free of UI, one shared Swift
    package would remove the second implementation, at the cost of a heavier install on Linux.
-5. **License.** RO-Crate expects a license on the root, and a repository will ask for one. A Box has none.
+5. **License.** *Answered: an optional `license` in `memory.json`; see the Status.* RO-Crate expects a license on the root, and a repository will ask for one. A Box has none.
    An optional `license` in `memory.json` would solve it.
 6. **Meanings.** *Answered: see the Status.* `with_person`; the direction of `is_source_for`; `circle`; `actions`; when `types` holds
    more than one type; how the app marks the "Start here" note and the lessons.
@@ -761,4 +764,4 @@ SQLite export, once on this list, are built: see the Status.
 8. **Readable keys.** *Answered: the `uuid:` prefix.* D10 writes a custom property as `"urn:uuid:…": 139820`. It is always valid and needs no
    rules. The alternative is `"Diameter": 139820` with the label mapped in a per-Box context, which reads
    better but needs shared rules for labels that clash, repeat or contain odd characters.
-9. **Where the code lives.** A new repository is assumed, with box-maker's script moved in at M6.
+9. **Where the code lives.** *Answered: repositories side by side, M6 dropped; see the Status.* A new repository is assumed, with box-maker's script moved in at M6.

@@ -8,8 +8,8 @@ authors:
     family-names: Meijer
     affiliation: Sunshine IT
     orcid: "https://orcid.org/0009-0000-7483-5228"
-version: 0.1.4
-date-released: "2026-12-10"
+version: 0.2.0
+date-released: "2026-12-13"
 license: MIT
 repository-code: "https://github.com/souvenance-org/box_cli"
 url: "https://sunshine-it.eu/souvenance/"

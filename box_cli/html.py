@@ -11,7 +11,7 @@ import json
 import re
 from html import escape as esc
 
-from .box import STUBS, VIEWER_MARK, VIEWER_PAGE, place as place_of, plain as value_of, reads, types, uid
+from .box import ISCED, STUBS, catalogue, VIEWER_MARK, VIEWER_PAGE, place as place_of, plain as value_of, reads, types, uid
 from .jsonld import file_id, ics_dates, link_url
 
 VIEWER = "ro-crate-preview_files/"
@@ -353,6 +353,17 @@ def export(box):
     sections = [s for s in sections if s[2]]
     facts = [f"by {esc(memory['madeBy'])}" if memory.get("madeBy") else "", esc(str(memory.get("exportedAt", ""))),
              f"{len(items)} items", f"{len(box.relations)} relations", f"{len(words)} words", f"{len(props)} properties"]
+    # What a catalogue asks (Format.md §10), under the facts: the summary in the Box's language, then a line of the rest.
+    said = catalogue(memory)
+    lang = f' lang="{esc(said["language"])}"' if "language" in said else ""
+    about = [esc(said["kind"].capitalize()) if "kind" in said else "",
+             f"in {esc(said['language'])}" if "language" in said else "",
+             ", ".join(f"ISCED {n} {esc(ISCED[n])}" for n in said.get("level", [])),
+             f"for {esc(said['audience'])}" if "audience" in said else "",
+             "about " + ", ".join(safe_link(s["iri"], s["name"]) if "iri" in s else esc(s["name"]) for s in said["subjects"])
+             if "subjects" in said else ""]
+    summary = (f'<p class="summary"{lang}>{esc(said["summary"])}</p>' if "summary" in said else "") + \
+        (f'<p class="meta">{" · ".join(a for a in about if a)}</p>' if any(about) else "")
     page = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -363,7 +374,7 @@ def export(box):
 <style>{CSS}</style>
 </head>
 <body>
-<header><h1>{esc(name)}</h1><p class="meta">{" · ".join(f for f in facts if f)}</p>
+<header><h1>{esc(name)}</h1><p class="meta">{" · ".join(f for f in facts if f)}</p>{summary}
 <nav>{"".join(f'<a href="#{k}">{h}</a>' for k, h, _ in sections)}</nav></header>
 <main>
 {"".join(f'<section id="{k}"><h2>{h}</h2>{content}</section>' + chr(10) for k, h, content in sections)}</main>

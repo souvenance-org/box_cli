@@ -4,7 +4,7 @@ the same Box always gives the same bytes, and the app's port must give them too.
 import json
 import re
 
-from .box import place as place_of, plain, reads, uid
+from .box import catalogue, place as place_of, plain, reads, uid
 from .jsonld import ics_dates, urn
 
 # The keys every item may have; a property of the Box with one of these names gets " (property)" after it.
@@ -91,7 +91,13 @@ def statements(box):
     box_fields = [f"name: {literal(memory.get('name') or box.root_name)}"]
     if memory.get("license"):
         box_fields.append(f"license: {literal(memory['license'])}")
+    said = catalogue(memory)     # what a catalogue asks (Format.md §10): a subject is a node, for its iri
+    box_fields += [f"{key}: {literal(said[key])}" for key in ("summary", "language", "audience", "kind", "level") if key in said]
     yield f"MERGE (b:Souvenance:Box {{id: {literal(box_id(box))}}}) SET b += {{{', '.join(box_fields)}}};"
+    for subject in said.get("subjects", []):
+        iri = f" SET s.iri = {literal(subject['iri'])}" if "iri" in subject else ""
+        yield (f"MERGE (s:Souvenance:Subject {{name: {literal(subject['name'])}}}){iri} WITH s "
+               f"MATCH (b:Souvenance:Box {{id: {literal(box_id(box))}}}) MERGE (b)-[:SUBJECT]->(s);")
     titles = {i: it["meta"]["title"] for i, it in box.items.items()}
     for i in sorted(box.items):
         item = box.items[i]
