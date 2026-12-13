@@ -11,7 +11,7 @@ import time
 import zipfile
 from urllib.parse import quote
 
-from . import cypher, diff, html, jsonld, mcp, record, site, sqlite, validate
+from . import __version__, cypher, diff, html, jsonld, mcp, record, site, sqlite, validate
 from .ask import chain
 from .box import EXPORT, ISCED, Box, BoxError, boxes, catalogue, entry_name, limits, uid
 
@@ -444,6 +444,7 @@ def serve(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="box-cli", description="Read, check and export a Souvenance Box (.mem or folder).")
+    parser.add_argument("--version", action="version", version=f"box-cli {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     p = commands.add_parser("info", help="what a Box holds, and whether its export is current")
     p.add_argument("box"), p.add_argument("--json", action="store_true"), p.set_defaults(run=info)

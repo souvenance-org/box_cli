@@ -13,6 +13,7 @@ import unittest
 import xml.etree.ElementTree as ET
 import zipfile
 
+import box_cli
 from box_cli import cypher, diff, html, jsonld, record, sqlite, validate
 from box_cli import box as box_module
 from box_cli.ask import Desk
@@ -1296,6 +1297,13 @@ class BoxCliTests(unittest.TestCase):
     def test_the_viewer_model_in_node(self):
         result = subprocess.run(["node", "--test", os.path.join(HERE, "viewer.test.js")], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout[-3000:] + result.stderr[-2000:])
+
+    def test_version(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as done:
+            main(["--version"])
+        self.assertEqual(done.exception.code, 0)
+        self.assertEqual(out.getvalue(), f"box-cli {box_cli.__version__}\n")
 
     def test_exit_codes(self):
         self.assertEqual(main(["validate", SAMPLE]), 0)

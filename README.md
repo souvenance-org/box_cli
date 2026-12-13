@@ -20,6 +20,7 @@ repository: `pip install git+https://github.com/souvenance-org/box_cli`.
     box-cli web <box> <dir> [--address URL]   a folder to put on a web server at the Box's address
     box-cli viewer <dir>               write the standalone Box viewer (index.html) into dir
     box-cli mcp <boxes-dir>            an MCP server over a .mem, a Box folder or a folder of them
+    box-cli --version                  the installed version, to put in a bug report
 
 A Box is a `.mem` file or an unpacked Box folder. Add `--json` to `info`, `ls`, `show`, `validate`, `path` and `diff`
 for machine output; `json.md` describes it. Plain output fits 80 columns.
