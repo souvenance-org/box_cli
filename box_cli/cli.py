@@ -105,11 +105,12 @@ def show(args):
         line(key, data[key])
     if data["classes"]:
         line("is a", ", ".join(data["classes"]))
-    for key, value in data["fields"].items():
-        line(key, value if isinstance(value, str) else json.dumps(value, ensure_ascii=False))
+    # What the item says first, then the app's bookkeeping; relations by how they read, so a word's ends stand together (#16).
     for name, p in data["properties"].items():
         line(name, unit(name, p["value"]))
-    for r in relations:
+    for key, value in data["fields"].items():
+        line(key, value if isinstance(value, str) else json.dumps(value, ensure_ascii=False))
+    for r in sorted(relations, key=lambda r: (r["reads"].casefold(), (r["title"] or "").casefold())):
         extra = "".join(f"; {n}: {unit(n, v)}" for n, v in (r["properties"] or {}).items())
         print(fit(f'  {r["reads"]} {r["title"] or ""}' + (f'  ({r["note"]}{extra})' if r["note"] else f"  ({extra[2:]})" if extra else "")))
     return 0
@@ -163,6 +164,11 @@ def check(args):
             if not args.json:
                 print(f"{path}: {rule} {where}: {message}", file=sys.stderr)
         failed = failed or any(rule.startswith("E") or args.strict for rule, _, _ in found)
+        if not args.json:
+            # The outcome on standard output, so a person sees it without the exit code (#16).
+            errors = sum(rule.startswith("E") for rule, _, _ in found)
+            warnings = len(found) - errors
+            print(f"{path}: " + (f"{errors} error{'s' * (errors != 1)}, {warnings} warning{'s' * (warnings != 1)}" if found else "ok"))
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     return 1 if failed else 0
@@ -459,7 +465,7 @@ def main(argv=None):
     p.add_argument("--json", action="store_true"), p.set_defaults(run=path)
     p = commands.add_parser("diff", help="what changed between two Boxes; exit 1 when they differ")
     p.add_argument("a"), p.add_argument("b"), p.add_argument("--json", action="store_true"), p.set_defaults(run=compare)
-    p = commands.add_parser("validate", help="check Boxes; findings on stderr, exit 1 on errors")
+    p = commands.add_parser("validate", help="check Boxes; findings on stderr, a line a Box on stdout, exit 1 on errors")
     p.add_argument("box", nargs="+"), p.add_argument("--strict", action="store_true", help="warnings fail too")
     p.add_argument("--json", action="store_true"), p.set_defaults(run=check)
     p = commands.add_parser("export", help="write ro-crate-metadata.json and ro-crate-preview.html")

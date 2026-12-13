@@ -12,7 +12,8 @@ repository: `pip install git+https://github.com/souvenance-org/box_cli`.
     box-cli show <box> <item>          an item's fields, properties and relations; by id, id prefix or title
     box-cli path <box> <a> <b> [--classes]   the shortest chain of relations between two items
     box-cli diff <a> <b>               what changed between two Boxes; exit 1 when they differ
-    box-cli validate <box>… [--strict] check Boxes; exit 1 on errors (with --strict, on warnings too)
+    box-cli validate <box>… [--strict] check Boxes: findings on stderr, `ok` or the counts a Box on stdout;
+                                       exit 1 on errors (with --strict, on warnings too)
     box-cli export <box> --in-place    add ro-crate-metadata.json and ro-crate-preview.html to the Box
     box-cli unpack <box.mem> <dir>     extract the Box folder into dir
     box-cli pack <folder> [-o OUT.mem] [--no-export]   zip a Box folder, with a fresh export inside

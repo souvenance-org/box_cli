@@ -1297,6 +1297,22 @@ class BoxCliTests(unittest.TestCase):
         result = subprocess.run(["node", "--test", os.path.join(HERE, "viewer.test.js")], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout[-3000:] + result.stderr[-2000:])
 
+    def test_validate_says_the_outcome_and_show_reads_in_order(self):
+        # #16: a line a Box on stdout; an item's properties before the app's fields, its relations by how they read.
+        clean = self.box({})
+        self.assertEqual(main(["export", clean, "--in-place"]), 0)
+        code, out = self.run_quiet("validate", SAMPLE, clean)
+        self.assertEqual((code, out), (0, f"{SAMPLE}: 0 errors, 2 warnings\n{clean}: ok\n"))
+        self.assertEqual(self.run_quiet("validate", "--json", clean)[1], "[]\n", "--json is only the JSON")
+        lines = self.run_quiet("show", APP_MADE[0], "Neil Armstrong")[1].splitlines()
+        item = Box(APP_MADE[0]).items[uid(next(i for i, it in Box(APP_MADE[0]).items.items()
+                                               if it["meta"]["title"] == "Neil Armstrong"))]["meta"]
+        keys = [line.split(":")[0] for line in lines[1:] if not line.startswith("  ")]
+        for name in item.get("properties") or {}:
+            self.assertLess(keys.index(name), keys.index("sourceApp"))
+        relations = [line.strip() for line in lines if line.startswith("  ")]
+        self.assertEqual(relations, sorted(relations, key=str.casefold))
+
     def test_exit_codes(self):
         self.assertEqual(main(["validate", SAMPLE]), 0)
         self.assertEqual(main(["validate", "--strict", SAMPLE]), 1)
