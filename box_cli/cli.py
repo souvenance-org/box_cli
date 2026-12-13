@@ -11,7 +11,7 @@ import time
 import zipfile
 from urllib.parse import quote
 
-from . import cypher, diff, html, jsonld, mcp, record, site, sqlite, validate
+from . import __version__, cypher, diff, html, jsonld, mcp, record, site, sqlite, validate
 from .ask import chain
 from .box import EXPORT, ISCED, Box, BoxError, boxes, catalogue, entry_name, limits, uid
 
@@ -245,7 +245,8 @@ def derived(box, name):
 
 
 def export(args):
-    box = Box(args.box)
+    # Into the Box itself only when it is one: a Box without its id and name gets no crate that says otherwise (#19).
+    box = sendable(args.box) if args.in_place else Box(args.box)
     if args.stdout != "jsonld":
         warn_heic(box)
     if args.stdout:
@@ -296,19 +297,31 @@ def unpack(args):
     return 0
 
 
+class NotSendable(BoxError):
+    """A Box that reads, but is no Box to send: without its memory.json, or its id and name."""
+
+
+def sendable(given, folders=False):
+    """The Box at a path, when it is one to send or export into (pack, ro-crate, web, catalogue, export --in-place): it has a memory.json with its id and
+    name (E01). Otherwise BoxError, before anything is written (#17, #19)."""
+    box = Box(given)
+    if "memory.json" not in box.names:
+        # unpack makes the Box folder inside the folder it is given: sending that one gave a Box without a name.
+        inside = [p for p in boxes(given) if p != given and (os.path.isdir(p) or not folders)] if os.path.isdir(given) else []
+        noun = "Box folder" if folders else "Box"
+        hint = f"; the {noun} is {inside[0]}" if len(inside) == 1 else \
+               f"; the {noun}s in it are {', '.join(inside)}" if inside else ""
+        raise NotSendable(f"{given}: no memory.json, so not a {'Box folder' if os.path.isdir(given) else 'Box'}{hint}")
+    for rule, where, message in box.findings:
+        if rule == "E01":       # a Box without its name and id is no Box to send
+            raise NotSendable(f"{given}: {where}: {message}; box-cli validate tells what else")
+    return box
+
+
 def pack(args):
     if not os.path.isdir(args.box):
         raise BoxError(f"{args.box}: not a Box folder")
-    box = Box(args.box)
-    if "memory.json" not in box.names:
-        # unpack makes the Box folder inside the folder it is given: packing that one gave a Box without a name.
-        inside = [p for p in boxes(args.box) if os.path.isdir(p)]
-        hint = f"; the Box folder is {inside[0]}" if len(inside) == 1 else \
-               f"; the Box folders in it are {', '.join(inside)}" if inside else ""
-        raise BoxError(f"{args.box}: no memory.json, so not a Box folder{hint}")
-    for rule, where, message in box.findings:
-        if rule == "E01":       # a Box without its name and id is no Box to send (#17)
-            raise BoxError(f"{args.box}: {where}: {message}; box-cli validate tells what else")
+    box = sendable(args.box, folders=True)
     made = {} if args.no_export else exported(box)
     if made:
         warn_heic(box)
@@ -317,7 +330,7 @@ def pack(args):
 
 def crate(args):
     """A Box as an archive expects an RO-Crate: a zip with ro-crate-metadata.json at its root, not one folder down."""
-    box = Box(args.box)
+    box = sendable(args.box)
     warn_heic(box)
     out = args.out or (os.path.splitext(args.box)[0] if os.path.isfile(args.box) else os.path.normpath(args.box)) + ".zip"
     return write_zip(box, out, "", exported(box))
@@ -325,9 +338,7 @@ def crate(args):
 
 def web(args):
     """A Box as a folder to put on a web server at its address: its files, a fresh export, and the .mem to take away."""
-    box = Box(args.box)
-    if "memory.json" not in box.names:
-        raise BoxError(f"{args.box}: no memory.json")
+    box = sendable(args.box)
     given = args.address or box.memory.get("address")
     address = jsonld.address_of(given)
     if not address:
@@ -382,9 +393,10 @@ def catalogue_site(args):
         raise LookupError(f"{args.dir}: not an empty folder")
     taken, entries, published = set(), [], []
     for path in boxes(args.boxes):
-        box = Box(path)
-        if "memory.json" not in box.names:
-            print(f"box-cli: {path}: no memory.json, left out", file=sys.stderr)
+        try:
+            box = sendable(path)
+        except NotSendable as error:
+            print(f"box-cli: {error} (left out)", file=sys.stderr)
             continue
         name = site.slug(box.memory.get("name") or box.root_name, taken)
         publish(box, os.path.join(args.dir, name), address + name + "/")
@@ -449,6 +461,7 @@ def serve(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="box-cli", description="Read, check and export a Souvenance Box (.mem or folder).")
+    parser.add_argument("--version", action="version", version=f"box-cli {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     p = commands.add_parser("info", help="what a Box holds, and whether its export is current")
     p.add_argument("box"), p.add_argument("--json", action="store_true"), p.set_defaults(run=info)
@@ -485,9 +498,9 @@ def main(argv=None):
     p.add_argument("--json", action="store_true"), p.set_defaults(run=catalogue_record)
     p = commands.add_parser("viewer", help="write the standalone Box viewer (index.html) and the librarian's desk (desk.html) into DIR")
     p.add_argument("dir"), p.set_defaults(run=viewer)
-    p = commands.add_parser("unpack", help="extract the Box folder of a .mem into DIR")
+    p = commands.add_parser("unpack", help="extract the Box folder of a .mem into DIR, as DIR/<Box name>; prints that folder")
     p.add_argument("box"), p.add_argument("dir"), p.set_defaults(run=unpack)
-    p = commands.add_parser("pack", help="zip a Box folder as a .mem, with a fresh export")
+    p = commands.add_parser("pack", help="zip a Box folder (the one unpack prints) as a .mem, with a fresh export")
     p.add_argument("box"), p.add_argument("-o", "--out", metavar="OUT.mem")
     p.add_argument("--no-export", action="store_true", help="leave the export as it is in the folder")
     p.set_defaults(run=pack)
