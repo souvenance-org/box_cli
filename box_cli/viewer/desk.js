@@ -23,7 +23,7 @@
     for (const c of children.flat(Infinity)) if (c != null && c !== false) e.append(c instanceof Node ? c : String(c));
     return e;
   }
-  const PLURAL = { person: 'people', data: 'data', 'web address': 'web addresses', 'picture or file': 'pictures or files', 'voice memo': 'voice memos' };
+  const PLURAL = { person: 'people', class: 'classes', data: 'data', 'web address': 'web addresses', 'picture or file': 'pictures or files', 'voice memo': 'voice memos' };
   const plural = (n, word) => `${n} ${n === 1 ? word : PLURAL[word] || word + 's'}`;
   const link = (url) => (/^https?:\/\//.test(url || '') ? h('a', { href: url, rel: 'noopener noreferrer' }, url) : url);
 
@@ -126,7 +126,7 @@
       out.textContent = made == null ? 'This Box was never sent, so it has no date: ask the maker to send it again (Export › Backup).' : made;
       const rows = await R.fields(b, doi());
       table.replaceChildren(h('tr', {}, h('th', {}, 'Field'), h('th', {}, 'Value'), h('th', {}, 'From the Box')),
-        rows.map((f) => h('tr', { class: f.value == null ? 'empty' : '' }, h('td', {}, f.field), h('td', {}, show(f.value)), h('td', {}, f.value == null ? 'not said: ' + f.from : f.from))));
+        ...rows.map((f) => h('tr', { class: f.value == null ? 'empty' : '' }, h('td', {}, f.field), h('td', {}, show(f.value)), h('td', {}, f.value == null ? 'not said: ' + f.from : f.from))));
     }
     const show = (v) => (v == null ? '—' : Array.isArray(v) ? v.map(show).join('; ')
       : typeof v === 'object' ? [v.code != null ? v.code + ' ' : '', v.name || v.title || '', v.orcid ? ' ' + v.orcid : '', v.affiliation ? ', ' + v.affiliation : '', v.iri ? ' ' + v.iri : '', v.url ? ' ' + v.url : '', v.spdx ? ' (' + v.spdx + ')' : ''].join('') : String(v));
