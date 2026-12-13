@@ -142,7 +142,7 @@ Where the code departs from the text below, the code and `box-fixtures/Format.md
   relations of the class and of those it is a kind of, apart from its plain relations. `path` is the `path` command
   as a look-up (one `chain` for both), and says of a step that is a quantified relation that it is the model's claim.
   Both take an item's title or id. A name that is no title and fits several items is not guessed at: the hint names
-  them. They are box-cli's own, not Ask's. Not yet in a release: `mcp` in 0.1.4 has six tools.
+  them. They are box-cli's own, not Ask's. In a release since 0.2.0; `mcp` in 0.1.4 has six tools.
 - For libraries (Souvenance `Design/Librarians.md`, pieces 4, 6 and 8; 2026-12-11): the librarian's desk
   (`viewer/desk.html`, written by `box-cli viewer`), with `record.js`, a port of `record.py` tested to give its bytes;
   `web` puts the records beside a Box's page with Signposting links, Highwire citation meta and a citation (`site.py`);
