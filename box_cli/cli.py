@@ -240,7 +240,8 @@ def derived(box, name):
 
 
 def export(args):
-    box = Box(args.box)
+    # Into the Box itself only when it is one: a Box without its id and name gets no crate that says otherwise (#19).
+    box = sendable(args.box) if args.in_place else Box(args.box)
     if args.stdout != "jsonld":
         warn_heic(box)
     if args.stdout:
@@ -296,7 +297,7 @@ class NotSendable(BoxError):
 
 
 def sendable(given, folders=False):
-    """The Box at a path, when it is one to send (pack, ro-crate, web, catalogue): it has a memory.json with its id and
+    """The Box at a path, when it is one to send or export into (pack, ro-crate, web, catalogue, export --in-place): it has a memory.json with its id and
     name (E01). Otherwise BoxError, before anything is written (#17, #19)."""
     box = Box(given)
     if "memory.json" not in box.names:

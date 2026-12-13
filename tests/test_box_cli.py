@@ -1133,6 +1133,15 @@ class BoxCliTests(unittest.TestCase):
                     with contextlib.redirect_stderr(said):
                         self.assertEqual(main(argv), 3)
                     self.assertTrue(said.getvalue().startswith(message), said.getvalue())
+        # Nor does export --in-place write into either nameless Box.
+        for given in (nameless, nameless_mem):
+            with self.subTest(given):
+                before = sorted(os.listdir(nameless)), os.path.getmtime(nameless_mem)
+                said = io.StringIO()
+                with contextlib.redirect_stderr(said):
+                    self.assertEqual(main(["export", given, "--in-place"]), 3)
+                self.assertTrue(said.getvalue().startswith(f"box-cli: {given}: memory.json: "), said.getvalue())
+                self.assertEqual((sorted(os.listdir(nameless)), os.path.getmtime(nameless_mem)), before)
         with open(crate, "rb") as f:
             self.assertEqual(f.read(), b"before", "an existing crate is left as it was")
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "site")))
