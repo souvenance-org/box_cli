@@ -291,19 +291,31 @@ def unpack(args):
     return 0
 
 
+class NotSendable(BoxError):
+    """A Box that reads, but is no Box to send: without its memory.json, or its id and name."""
+
+
+def sendable(given, folders=False):
+    """The Box at a path, when it is one to send (pack, ro-crate, web, catalogue): it has a memory.json with its id and
+    name (E01). Otherwise BoxError, before anything is written (#17, #19)."""
+    box = Box(given)
+    if "memory.json" not in box.names:
+        # unpack makes the Box folder inside the folder it is given: sending that one gave a Box without a name.
+        inside = [p for p in boxes(given) if p != given and (os.path.isdir(p) or not folders)] if os.path.isdir(given) else []
+        noun = "Box folder" if folders else "Box"
+        hint = f"; the {noun} is {inside[0]}" if len(inside) == 1 else \
+               f"; the {noun}s in it are {', '.join(inside)}" if inside else ""
+        raise NotSendable(f"{given}: no memory.json, so not a {'Box folder' if os.path.isdir(given) else 'Box'}{hint}")
+    for rule, where, message in box.findings:
+        if rule == "E01":       # a Box without its name and id is no Box to send
+            raise NotSendable(f"{given}: {where}: {message}; box-cli validate tells what else")
+    return box
+
+
 def pack(args):
     if not os.path.isdir(args.box):
         raise BoxError(f"{args.box}: not a Box folder")
-    box = Box(args.box)
-    if "memory.json" not in box.names:
-        # unpack makes the Box folder inside the folder it is given: packing that one gave a Box without a name.
-        inside = [p for p in boxes(args.box) if os.path.isdir(p)]
-        hint = f"; the Box folder is {inside[0]}" if len(inside) == 1 else \
-               f"; the Box folders in it are {', '.join(inside)}" if inside else ""
-        raise BoxError(f"{args.box}: no memory.json, so not a Box folder{hint}")
-    for rule, where, message in box.findings:
-        if rule == "E01":       # a Box without its name and id is no Box to send (#17)
-            raise BoxError(f"{args.box}: {where}: {message}; box-cli validate tells what else")
+    box = sendable(args.box, folders=True)
     made = {} if args.no_export else exported(box)
     if made:
         warn_heic(box)
@@ -312,7 +324,7 @@ def pack(args):
 
 def crate(args):
     """A Box as an archive expects an RO-Crate: a zip with ro-crate-metadata.json at its root, not one folder down."""
-    box = Box(args.box)
+    box = sendable(args.box)
     warn_heic(box)
     out = args.out or (os.path.splitext(args.box)[0] if os.path.isfile(args.box) else os.path.normpath(args.box)) + ".zip"
     return write_zip(box, out, "", exported(box))
@@ -320,9 +332,7 @@ def crate(args):
 
 def web(args):
     """A Box as a folder to put on a web server at its address: its files, a fresh export, and the .mem to take away."""
-    box = Box(args.box)
-    if "memory.json" not in box.names:
-        raise BoxError(f"{args.box}: no memory.json")
+    box = sendable(args.box)
     given = args.address or box.memory.get("address")
     address = jsonld.address_of(given)
     if not address:
@@ -377,9 +387,10 @@ def catalogue_site(args):
         raise LookupError(f"{args.dir}: not an empty folder")
     taken, entries, published = set(), [], []
     for path in boxes(args.boxes):
-        box = Box(path)
-        if "memory.json" not in box.names:
-            print(f"box-cli: {path}: no memory.json, left out", file=sys.stderr)
+        try:
+            box = sendable(path)
+        except NotSendable as error:
+            print(f"box-cli: {error} (left out)", file=sys.stderr)
             continue
         name = site.slug(box.memory.get("name") or box.root_name, taken)
         publish(box, os.path.join(args.dir, name), address + name + "/")

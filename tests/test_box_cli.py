@@ -1108,6 +1108,51 @@ class BoxCliTests(unittest.TestCase):
         self.assertEqual(self.run_quiet("pack", folder, "-o", os.path.join(self.tmp, "repacked.mem"))[0], 0)
         self.assertEqual(diff.changes(Box(APP_MADE[0]), Box(os.path.join(self.tmp, "repacked.mem"))), [])
 
+    def test_ro_crate_and_web_refuse_what_pack_refuses(self):
+        # What goes to an archive or a web server is a Box with its id and name, as for pack (#17, #19).
+        out = os.path.join(self.tmp, "unpacked")
+        self.assertEqual(self.run_quiet("unpack", APP_MADE[0], out)[0], 0)
+        folder = os.path.join(out, Box(APP_MADE[0]).root_name)
+        nameless = os.path.join(self.tmp, "nameless")
+        os.makedirs(nameless)
+        with open(os.path.join(nameless, "memory.json"), "w", encoding="utf-8") as f:
+            f.write('{"id": "B0"}')
+        nameless_mem = os.path.join(self.tmp, "nameless.mem")
+        with zipfile.ZipFile(nameless_mem, "w") as z:
+            z.writestr("Box/memory.json", '{"id": "B0"}')
+        crate = os.path.join(self.tmp, "crate.zip")
+        with open(crate, "wb") as f:
+            f.write(b"before")
+        cases = {out: f"box-cli: {out}: no memory.json, so not a Box folder; the Box is {folder}\n",
+                 nameless: f"box-cli: {nameless}: memory.json: ", nameless_mem: f"box-cli: {nameless_mem}: memory.json: "}
+        for given, message in cases.items():
+            for argv in (["ro-crate", given, "-o", crate], ["web", given, os.path.join(self.tmp, "site"),
+                                                            "--address", "https://example.org/box/"]):
+                with self.subTest(argv):
+                    said = io.StringIO()
+                    with contextlib.redirect_stderr(said):
+                        self.assertEqual(main(argv), 3)
+                    self.assertTrue(said.getvalue().startswith(message), said.getvalue())
+        with open(crate, "rb") as f:
+            self.assertEqual(f.read(), b"before", "an existing crate is left as it was")
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "site")))
+        self.assertFalse(any(n.endswith(".partial") for n in os.listdir(self.tmp)))
+        # A catalogue leaves the nameless Box out and publishes the rest.
+        boxes_dir = os.path.join(self.tmp, "boxes")
+        os.makedirs(boxes_dir)
+        shutil.copy(nameless_mem, boxes_dir)
+        shutil.copy(APP_MADE[0], boxes_dir)
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            self.assertEqual(main(["catalogue", boxes_dir, os.path.join(self.tmp, "cat"), "--address", "https://example.org/"]), 0)
+        self.assertIn("nameless.mem: memory.json: ", said.getvalue())
+        self.assertIn("(left out)", said.getvalue())
+        with open(os.path.join(self.tmp, "cat", "catalogue.json"), encoding="utf-8") as f:
+            self.assertEqual(len(json.load(f)), 1)
+        # The Box folder itself still makes its crate.
+        self.assertEqual(self.run_quiet("ro-crate", folder, "-o", crate)[0], 0)
+        self.assertEqual(Box(crate).memory["id"], Box(APP_MADE[0]).memory["id"])
+
     def test_diff_finds_each_kind_of_edit(self):
         main_quiet = lambda *argv: self.run_quiet(*argv)[0]
         folder = os.path.join(self.tmp, "Box maker sample")
