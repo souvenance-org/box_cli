@@ -46,7 +46,8 @@
       h('p', { class: 'lede' }, 'Drop a Souvenance Box here: a .mem, or the .zip of its RO-Crate. You get a checked intake report, a catalogue record in the scheme your repository takes, and a link that opens the Box for your readers.'),
       h('label', { class: 'drop' }, input, h('span', {}, 'Choose a Box, or drop it anywhere on this page')),
       h('p', { class: 'note' }, 'The Box is read in this page and sent nowhere. The page works offline.'),
-      error ? h('p', { class: 'bad', role: 'alert' }, String(error.message || error)) : null);
+      // Not a null argument: replaceChildren, unlike h(), writes it as the text "null" (#27).
+      ...(error ? [h('p', { class: 'bad', role: 'alert' }, String(error.message || error))] : []));
   }
 
   async function take(file) {
