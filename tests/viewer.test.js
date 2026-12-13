@@ -188,3 +188,15 @@ test('the record: the same bytes as record.py, for every fixture, the sample and
     return out;
   }
 });
+
+// The librarian's desk needs a browser, so this reads its source. Issue #30: the field table's rows went to
+// replaceChildren unspread (written as "[object HTMLTableRowElement]"), and "class" pluralised to "classs".
+test('the librarian’s desk: field rows are spread into the table, and "class" pluralises to "classes"', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'box_cli', 'viewer', 'desk.js'), 'utf8');
+  assert.match(src, /table\.replaceChildren\([^]*?\.\.\.rows\.map\(/, 'the rows must be spread');
+  const plural = (n, word, PLURAL) => `${n} ${n === 1 ? word : PLURAL[word] || word + 's'}`;
+  const PLURAL = new Function('return ' + src.match(/const PLURAL = (\{[^}]*\});/)[1])();
+  assert.strictEqual(plural(9, 'class', PLURAL), '9 classes');
+  assert.strictEqual(plural(1, 'class', PLURAL), '1 class');
+  assert.strictEqual(plural(2, 'item', PLURAL), '2 items');
+});
