@@ -534,7 +534,11 @@ def main(argv=None):
     p.add_argument("boxes", metavar="boxes-dir"), p.set_defaults(run=serve)
     args = parser.parse_args(argv)
     try:
-        return args.run(args)
+        code = args.run(args)
+        # A short output can still sit in the block buffer here. Flushing inside the try sends a
+        # reader that has gone into the BrokenPipeError clause below, instead of raising at exit.
+        sys.stdout.flush()
+        return code
     except LookupError as error:
         print(f"box-cli: {error.args[0]}", file=sys.stderr)
         return 2

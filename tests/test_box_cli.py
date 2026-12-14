@@ -1400,6 +1400,24 @@ class BoxCliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(errors.getvalue(), "")
 
+    def test_a_short_output_to_a_closed_pipe_ends_quietly(self):
+        """A short output is buffered until the flush: that flush must land in the same clause (issue #14)."""
+        folder = self.box({})
+        read, write = os.pipe()
+        os.close(read)                      # the reader has gone, as after `head -1`
+        saved = os.dup(1)
+        os.dup2(write, 1)
+        os.close(write)
+        errors = io.StringIO()
+        try:
+            with contextlib.redirect_stderr(errors):
+                code = main(["ls", folder])
+        finally:
+            os.dup2(saved, 1)
+            os.close(saved)
+        self.assertEqual(code, 0)
+        self.assertEqual(errors.getvalue(), "")
+
     def test_exit_codes(self):
         self.assertEqual(main(["validate", SAMPLE]), 0)
         self.assertEqual(main(["validate", "--strict", SAMPLE]), 1)
