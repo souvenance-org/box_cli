@@ -59,6 +59,14 @@
     arrive();
   }
 
+  // Example Boxes the page offers (a website's copy names them): <link rel="box-sample" href="…/x.mem" title="…">.
+  // Only over http(s), where ?box= can fetch them.
+  function samples() {
+    if (!/^https?:$/.test(location.protocol)) return [];
+    return [...document.querySelectorAll('link[rel="box-sample"]')]
+      .map((l) => ({ href: l.getAttribute('href'), title: l.getAttribute('title') || l.getAttribute('href') }));
+  }
+
   function arrive(error, message) {
     const mem = h('input', { type: 'file', accept: '.mem,.zip,.bin', hidden: true, onchange: () => mem.files[0] && openFile(mem.files[0]) });
     const zone = h('div', { class: 'sv-drop' },
@@ -66,6 +74,8 @@
       h('p', {}, 'Drop a .mem here, or choose one. Nothing leaves this computer: the Box is read in this page.'),
       h('button', { class: 'sv-pick', onclick: () => mem.click() }, 'Choose a .mem…'),
       mem,
+      samples().length ? h('p', {}, 'Or try one: ', samples().map((s) =>
+        h('a', { class: 'sv-pick sv-quiet', href: '?box=' + encodeURIComponent(s.href) }, s.title))) : null,
       message ? h('p', {}, message) : null,
       error ? h('p', { class: 'sv-error', role: 'alert' }, String(error.message || error)) : null);
     root.replaceChildren(zone);

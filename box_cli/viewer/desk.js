@@ -46,8 +46,26 @@
       h('p', { class: 'lede' }, 'Drop a Souvenance Box here: a .mem, or the .zip of its RO-Crate. You get a checked intake report, a catalogue record in the scheme your repository takes, and a link that opens the Box for your readers.'),
       h('label', { class: 'drop' }, input, h('span', {}, 'Choose a Box, or drop it anywhere on this page')),
       h('p', { class: 'note' }, 'The Box is read in this page and sent nowhere. The page works offline.'),
+      ...samples(),
       // Not a null argument: replaceChildren, unlike h(), writes it as the text "null" (#27).
       ...(error ? [h('p', { class: 'bad', role: 'alert' }, String(error.message || error))] : []));
+  }
+
+  // Example Boxes the page offers (a website's copy names them): <link rel="box-sample" href="…/x.mem" title="…">.
+  // Fetching one needs the page's connect-src to allow its address.
+  function samples() {
+    const links = [...document.querySelectorAll('link[rel="box-sample"]')];
+    if (!links.length || !/^https?:$/.test(location.protocol)) return [];
+    return [h('p', { class: 'note' }, 'No Box at hand? Try one: ', links.map((l, i) => [i ? ' ' : '',
+      h('button', { type: 'button', onclick: () => fetchSample(l.href) }, l.getAttribute('title') || l.getAttribute('href'))]))];
+  }
+
+  async function fetchSample(url) {
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(`${url}: ${r.status} ${r.statusText}`);
+      await take(new File([await r.blob()], decodeURIComponent(url.split('/').pop())));
+    } catch (error) { arrive(error); }
   }
 
   async function take(file) {
