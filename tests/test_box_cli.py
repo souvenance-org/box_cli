@@ -1384,6 +1384,7 @@ class BoxCliTests(unittest.TestCase):
 
     def test_a_closed_pipe_ends_quietly(self):
         """A downstream `head` closes the pipe: the export ends with no error message and exit 0 (issue #14)."""
+        folder = self.box({})
         read, write = os.pipe()
         os.close(read)                      # the reader has gone, as after `head`
         saved = os.dup(1)
