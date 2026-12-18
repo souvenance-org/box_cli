@@ -1382,6 +1382,26 @@ class BoxCliTests(unittest.TestCase):
         self.assertEqual(done.exception.code, 0)
         self.assertEqual(out.getvalue(), f"box-cli {box_cli.__version__}\n")
 
+    def test_help(self):
+        for args, usage in ((["--help"], "box-cli"), (["export", "--help"], "box-cli export")):
+            with self.subTest(args=args):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as done:
+                    main(args)
+                self.assertEqual(done.exception.code, 0)
+                self.assertIn(usage, out.getvalue())
+
+    def test_short_output_to_a_closed_pipe(self):
+        # A short write may first hit the pipe at interpreter exit, so run the CLI in a child process (#33).
+        for args in (["--help"], ["export", "--help"], ["--version"], ["info", SAMPLE]):
+            with self.subTest(args=args):
+                read, write = os.pipe()
+                os.close(read)
+                with os.fdopen(write, "wb") as pipe:
+                    result = subprocess.run([sys.executable, "-m", "box_cli", *args], cwd=os.path.dirname(HERE),
+                                            stdout=pipe, stderr=subprocess.PIPE)
+                self.assertEqual((result.returncode, result.stderr), (0, b""))
+
     def test_a_closed_pipe_ends_quietly(self):
         """A downstream `head` closes the pipe: the export ends with no error message and exit 0 (issue #14)."""
         folder = self.box({})
