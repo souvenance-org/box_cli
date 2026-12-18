@@ -532,8 +532,13 @@ def main(argv=None):
                                         "folder of them: Claude looks up in the Boxes (model, members, ranking, "
                                         "value, related, search, show, path)")
     p.add_argument("boxes", metavar="boxes-dir"), p.set_defaults(run=serve)
-    args = parser.parse_args(argv)
     try:
+        try:
+            args = parser.parse_args(argv)
+        except SystemExit as done:
+            if done.code == 0:          # argparse exits after printing --help or --version
+                sys.stdout.flush()
+            raise
         code = args.run(args)
         # A short output can still sit in the block buffer here. Flushing inside the try sends a
         # reader that has gone into the BrokenPipeError clause below, instead of raising at exit.
