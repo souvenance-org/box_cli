@@ -2,6 +2,18 @@
 
 What changed in each release of `box-cli` on PyPI. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+### Changed
+- The SQL's `classes` table and class views and the Cypher's labels have the members a class's definition works out, as
+  the RO-Crate has.
+
+### Fixed
+- `validate` no longer gives W01 for a sentence between two classes (a relation with a `quantifier`): a class end
+  is held to be its row's class or a kind of it, not one of its members ("Moon is not a Moon").
+- `validate` no longer gives W04 for a value's source: `property`, `address`, `read` and `year` on a `cites`
+  relation (Format.md §6) ask no row, and W03 says when one is not written as a text, a link, a day or a whole year.
+
 ## 0.2.0, 2026-12-13
 
 ### Added
