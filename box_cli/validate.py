@@ -10,6 +10,8 @@ ITEM_TYPES = {"note", "link", "image", "voice_memo", "person", "event", "place",
 RELATION_TYPES = {"contains_person", "at_place", "at_event", "is_source_for", "related", "reacted_with",
                   "with_person", "parent_of", "instance_of", "subclass_of", "cites"}
 SCHEMA_VERSION = 6
+# What a cites relation may say of the value it is the source of, and how each is written (Format.md §6).
+VALUE_SOURCE = {"property": "text", "address": "link", "read": "date", "year": "integer"}
 HOW = {"summary": "a text", "audience": "a text", "language": "a language tag such as nl or en-GB",
        "subjects": "a list of subjects, each with a name and, when it has one, an iri that is a web address",
        "level": "ISCED 2011 levels, whole numbers from 0 to 8", "kind": "one of course, reference, collection, research, talk"}
@@ -105,13 +107,25 @@ def findings(box):
         if relation.get("relation") and row is None:
             out.append(("E05", where, f'its word {relation["relation"]} is not in relation-labels.json'))
         if row and all(e in box.items for e in ends):
-            for end, wanted in zip(ends, (uid(row.get("domain") or ""), uid(row.get("range") or ""))):
+            # A sentence is between two classes (Format.md §6, quantifier): a class end is the row's class or a kind
+            # of it, not one of its members; the thing a `value` sentence leads to is a member as any end is.
+            sentence = relation.get("quantifier") if isinstance(relation.get("quantifier"), dict) else None
+            for n, (end, wanted) in enumerate(zip(ends, (uid(row.get("domain") or ""), uid(row.get("range") or "")))):
+                is_class = sentence and (n == 0 or sentence["kind"] != "value")
+                fits_as = {end} | box.kinds_of(end) if is_class else box.classes_of(end)
                 # A row whose class is no longer in the Box asks nothing (Ontology.misfits).
-                if wanted in box.items and wanted not in box.classes_of(end):
+                if wanted in box.items and wanted not in fits_as:
                     out.append(("W01", where, f'"{title(ends[0])} {row.get("label")} {title(ends[1])}": '
                                               f'{title(end)} is not a {title(wanted)}'))
+        # A value's source (Format.md §6): a cites relation's own four properties, which ask no row.
+        properties = relation.get("properties")
+        if "cites" in types(relation) and isinstance(properties, dict):
+            for name, kind in VALUE_SOURCE.items():
+                if name in properties and not fits(plain(properties[name]), kind):
+                    out.append(("W03", where, f'"{name}" is {properties[name]!r}, not a {kind}'))
+            properties = {k: v for k, v in properties.items() if k not in VALUE_SOURCE}
         # A property row's domain is a word's row, or a built-in type's name ("parent_of").
-        values(where, relation.get("properties"), {uid(relation.get("relation") or ""), *map(uid, types(relation))})
+        values(where, properties, {uid(relation.get("relation") or ""), *map(uid, types(relation))})
 
     # A relation row that says "only one" (functional): an item has it to one other at most; one that also reads the
     # same both ways counts its other end too.

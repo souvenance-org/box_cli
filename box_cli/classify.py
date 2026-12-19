@@ -254,3 +254,11 @@ def members(box):
         for thing in sorted(box.items):
             if thing not in box.classes and cls not in box.classes_of(thing) and classify.verdict(definition, ("thing", thing)) is True:
                 yield cls, thing
+
+
+def classes(box):
+    """Each thing's classes, told or worked out, and all those are a kind of: what a table of classes lists."""
+    found = {i: box.classes_of(i) for i in box.items}
+    for cls, thing in members(box):
+        found[thing] = found[thing] | {cls} | box.kinds_of(cls)
+    return found

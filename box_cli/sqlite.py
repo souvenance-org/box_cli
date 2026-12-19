@@ -7,6 +7,7 @@ import os
 import sqlite3
 import tempfile
 
+from . import classify
 from .box import catalogue, place as place_of, plain, reads, several, types, uid
 from .jsonld import ics_dates, urn
 
@@ -76,6 +77,7 @@ def statements(box):
     yield f"INSERT INTO box VALUES ({', '.join(literal(c) for c in cells)});"
     for subject in said.get("subjects", []):
         yield f"INSERT INTO subjects VALUES ({literal(subject['name'])}, {literal(subject.get('iri'))});"
+    classes = classify.classes(box)
     for i in sorted(box.items):
         item = box.items[i]
         meta = item["meta"]
@@ -89,7 +91,7 @@ def statements(box):
         yield f"INSERT INTO items VALUES ({', '.join(literal(c) for c in cells)});"
         for tag in sorted({t for t in meta.get("tags") or [] if isinstance(t, str) and t}):
             yield f"INSERT INTO tags VALUES ({literal(urn(i))}, {literal(tag)});"
-        for c in sorted(box.classes_of(i)):
+        for c in sorted(classes[i]):
             yield f"INSERT INTO classes VALUES ({literal(urn(i))}, {literal(urn(c))});"
         yield from values(box, "item_values", urn(i), meta.get("properties"))
     for i in sorted(box.rows):

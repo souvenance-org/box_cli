@@ -557,6 +557,12 @@ class BoxCliTests(unittest.TestCase):
         self.assertEqual((italian["owl:onProperty"], italian["owl:hasValue"]), ({"@id": jsonld.NS + "atPlace"}, {"@id": urn("Italy")}))
         self.assertEqual(graph[urn("Mozzarella")]["atPlace"], {"@id": urn("Italy")})
 
+        # The tables say what the crate says: the Vegetarian pizza the Box does not name as one.
+        row = f"INSERT INTO classes VALUES ('{urn('My margherita')}', '{urn('Vegetarian')}');"
+        self.assertIn(row, sqlite.script(box).decode())
+        line = next(l for l in cypher.export(box).decode().splitlines() if l.startswith("MERGE (n:") and urn("My margherita") in l)
+        self.assertIn("Vegetarian", line.split(" SET ")[1].split(",")[0])
+
         # The members a definition works out are members: mozzarella and tomato are no meat, and 8 is less than 10.
         self.assertEqual(graph[urn("My margherita")]["@type"], ["NoteDigitalDocument", urn("Margherita"), urn("Vegetarian"), urn("Cheap")])
         self.assertEqual(graph[urn("Hawaii")]["@type"], ["NoteDigitalDocument", urn("Pizza")], "ham is meat, and 12 is not less than 10")
@@ -971,6 +977,45 @@ class BoxCliTests(unittest.TestCase):
         stale = {"ro-crate-metadata.json": {"@graph": [{"@id": "./", "contentDigest": "sha256:0"}]}}
         self.assertEqual(Box(self.box(stale)).export_state(), "stale")
         self.assertIn(("W05", "ro-crate-metadata.json", "the export is stale"), validate.findings(Box(self.box(stale))))
+
+    def test_a_sentence_between_classes_is_held_to_its_row_as_classes(self):
+        """Format.md §6: a relation with a quantifier is between two classes, so W01 asks a class end to be the row's
+        class or a kind of it, not one of its members; a `value` sentence leads to a thing, a member as any end."""
+        cls = lambda i: {"id": i, "type": "class", "title": i}
+        note = lambda i: {"id": i, "type": "note", "title": i}
+        files = {"m.md": "", "m.md.meta.json": cls("Moon"), "p.md": "", "p.md.meta.json": cls("Planet"),
+                 "g.md": "", "g.md.meta.json": cls("Giant"), "s.md": "", "s.md.meta.json": cls("Star"),
+                 "e.md": "", "e.md.meta.json": note("Earth"),
+                 "relation-labels.json": [{"id": "W1", "label": "orbits", "domain": "Moon", "range": "Planet"}]}
+        def sentence(i, frm, to, kind="some"):
+            return json.dumps({"id": i, "from": frm, "to": to, "type": "related", "relation": "W1", "quantifier": {"kind": kind}})
+        kind_of = json.dumps({"id": "K1", "from": "Giant", "to": "Planet", "type": "subclass_of"})
+        earth = json.dumps({"id": "I1", "from": "Earth", "to": "Planet", "type": "instance_of"})
+        fits = [sentence("S1", "Moon", "Planet"), sentence("S2", "Moon", "Giant"), sentence("S3", "Moon", "Earth", "value"), kind_of, earth]
+        self.assertEqual(self.rules(self.box({**files, "relations.jsonl": "\n".join(fits)})), [], "a class, a kind of it, a member for value")
+        shutil.rmtree(os.path.join(self.tmp, "Box"))
+        wrong = [sentence("S4", "Star", "Planet"), sentence("S5", "Moon", "Star", "value")]
+        found = validate.findings(Box(self.box({**files, "relations.jsonl": "\n".join(wrong)})))
+        self.assertEqual(sorted(where for rule, where, _ in found if rule == "W01"), ["relation S4", "relation S5"])
+
+    def test_a_values_source_on_cites_asks_no_row(self):
+        """Format.md §6, a value's source: property, address, read and year on a cites relation are its own, checked
+        by how each is written; on another relation, or any other name on cites, a row is still asked."""
+        note = lambda i: {"id": i, "type": "note", "title": i}
+        two = {"a.md": "", "a.md.meta.json": note("A1"), "s.md": "", "s.md.meta.json": note("S1")}
+        def cites(**properties):
+            return json.dumps({"id": "R1", "from": "A1", "to": "S1", "type": "cites", "properties": properties})
+        good = cites(property="Height", address="https://www.wikidata.org/wiki/Q155", read="2026-12-18", year=2021)
+        self.assertEqual(self.rules(self.box({**two, "relations.jsonl": good})), [])
+        shutil.rmtree(os.path.join(self.tmp, "Box"))
+        bad = cites(property="Height", address="the museum's page", read="yesterday", year="2021")
+        found = validate.findings(Box(self.box({**two, "relations.jsonl": bad})))
+        self.assertEqual(sorted(m.split('"')[1] for rule, _, m in found if rule == "W03"), ["address", "read", "year"])
+        shutil.rmtree(os.path.join(self.tmp, "Box"))
+        other = json.dumps({"id": "R1", "from": "A1", "to": "S1", "type": "related", "properties": {"address": "https://x.org"}})
+        self.assertEqual(self.rules(self.box({**two, "relations.jsonl": other})), ["W04"])
+        shutil.rmtree(os.path.join(self.tmp, "Box"))
+        self.assertEqual(self.rules(self.box({**two, "relations.jsonl": cites(page=3)})), ["W04"])
 
     def test_a_name_from_elsewhere_and_several_values_are_exported(self):
         """Format.md §4 and §9: an item's and a row's iri are said beside their own names; a list is several values, in

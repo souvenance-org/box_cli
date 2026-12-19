@@ -4,6 +4,7 @@ the same Box always gives the same bytes, and the app's port must give them too.
 import json
 import re
 
+from . import classify
 from .box import catalogue, place as place_of, plain, reads, uid
 from .jsonld import ics_dates, urn
 
@@ -99,10 +100,11 @@ def statements(box):
         yield (f"MERGE (s:Souvenance:Subject {{name: {literal(subject['name'])}}}){iri} WITH s "
                f"MATCH (b:Souvenance:Box {{id: {literal(box_id(box))}}}) MERGE (b)-[:SUBJECT]->(s);")
     titles = {i: it["meta"]["title"] for i, it in box.items.items()}
+    classes = classify.classes(box)
     for i in sorted(box.items):
         item = box.items[i]
         labels = [kind_label(item["meta"]["type"])] + (["Class"] if i in box.classes and item["meta"]["type"] != "class" else [])
-        labels += sorted({titles[c] for c in box.classes_of(i)})
+        labels += sorted({titles[c] for c in classes[i]})
         yield (f"MERGE (n:Souvenance:Item {{id: {literal(urn(i))}}}) SET n:{':'.join(name(l) for l in labels)}, "
                f"n += {{{', '.join(item_map(box, item))}}};")
     for i in sorted(box.rows):
