@@ -227,6 +227,10 @@ PROFILE_BODY = """
 """
 
 
+# The Box about the Box format, deposited in Zenodo: the profile's example.
+EXAMPLE = "https://doi.org/10.5281/zenodo.25497075"
+
+
 def profile_page():
     uri = jsonld.PROFILE
     return f"""<!doctype html>
@@ -254,6 +258,7 @@ ul {{ padding-left: 1.2em; }} li {{ margin-bottom: 0.6em; }}
 <tr><th>Profile of</th><td><a href="{jsonld.CRATE}">RO-Crate 1.3</a>: Sefton, Ó Carragáin, Soiland-Reyes et al., RO-Crate Metadata Specification 1.3, <a href="https://doi.org/10.5281/zenodo.20720080">doi:10.5281/zenodo.20720080</a></td></tr>
 <tr><th>Vocabulary</th><td><a href="../../ns/index.html">Souvenance vocabulary</a>, <code>{jsonld.NS}</code></td></tr>
 <tr><th>As data</th><td><a href="ro-crate-metadata.json"><code>ro-crate-metadata.json</code></a>, this profile as a Profile Crate</td></tr>
+<tr><th>Example</th><td>The Box format: a Souvenance Box, in Zenodo as a <code>.mem</code> and as a ZIP with the crate at its root: <a href="{EXAMPLE}">doi:{EXAMPLE.split("doi.org/")[1]}</a></td></tr>
 </table></div>
 
 <p>MUST, SHOULD and MAY are meant as in RFC 2119. What RO-Crate 1.3 already requires is not repeated here.</p>
@@ -277,7 +282,7 @@ def profile_crate():
          "description": "What the RO-Crate of a Souvenance Box holds.", "version": jsonld.PROFILE_VERSION,
          "identifier": jsonld.ref("#identifier"), "datePublished": PUBLISHED, "isProfileOf": jsonld.ref(jsonld.CRATE),
          "license": jsonld.ref("https://creativecommons.org/licenses/by/4.0/"), "publisher": jsonld.ref("https://sunshine-it.eu/"),
-         "hasPart": jsonld.ref("index.html"), "hasResource": [jsonld.ref("#specification"), jsonld.ref("#vocabulary"), jsonld.ref("#context")]},
+         "hasPart": jsonld.ref("index.html"), "hasResource": [jsonld.ref("#specification"), jsonld.ref("#vocabulary"), jsonld.ref("#context"), jsonld.ref("#example")]},
         {"@id": "#identifier", "@type": "PropertyValue", "name": "Profile URI", "propertyID": "https://w3id.org/",
          "value": jsonld.PROFILE, "url": jsonld.PROFILE},
         {"@id": "index.html", "@type": "File", "name": "Souvenance Box profile", "encodingFormat": "text/html",
@@ -293,10 +298,14 @@ def profile_crate():
          "hasRole": jsonld.ref(role + "vocabulary"), "hasArtifact": jsonld.ref(vocabulary_id)},
         {"@id": "#context", "@type": ["ResourceDescriptor", "CreativeWork"], "name": "The Souvenance JSON-LD context",
          "hasRole": jsonld.ref(role + "vocabulary"), "hasArtifact": jsonld.ref(context_id)},
+        {"@id": "#example", "@type": ["ResourceDescriptor", "CreativeWork"], "name": "A Box that follows the profile",
+         "hasRole": jsonld.ref(role + "example"), "hasArtifact": jsonld.ref(EXAMPLE)},
+        {"@id": EXAMPLE, "@type": "Dataset", "name": "The Box format: a Souvenance Box", "conformsTo": jsonld.ref(jsonld.PROFILE)},
         {"@id": vocabulary_id, "@type": "DefinedTermSet", "name": "Souvenance vocabulary"},
         {"@id": context_id, "@type": "CreativeWork", "name": "Souvenance JSON-LD context", "encodingFormat": "application/ld+json"},
         {"@id": role + "specification", "@type": "DefinedTerm", "name": "Specification"},
         {"@id": role + "vocabulary", "@type": "DefinedTerm", "name": "Vocabulary"},
+        {"@id": role + "example", "@type": "DefinedTerm", "name": "Example"},
     ]
     return {"@context": jsonld.CRATE + "/context", "@graph": graph}
 
