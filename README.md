@@ -2,7 +2,7 @@
 
 A command-line tool for Souvenance Boxes (`.mem`). Python 3.9+, standard library only. The format it reads is
 published as [The Box format: a Souvenance Box](https://doi.org/10.5281/zenodo.25497075).
-To cite box-cli: [doi:10.5281/zenodo.25501992](https://doi.org/10.5281/zenodo.25501992) (all versions).
+Cite as: Bas Meijer, *box-cli*, Zenodo, [doi:10.5281/zenodo.25501992](https://doi.org/10.5281/zenodo.25501992) (all versions).
 
     pip install box-cli
 
