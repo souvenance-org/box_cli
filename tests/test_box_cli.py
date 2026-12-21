@@ -1038,6 +1038,7 @@ class BoxCliTests(unittest.TestCase):
         self.assertNotIn("additionalProperty", item, "a list with nothing plain in it is no value")
         self.assertEqual((g["urn:uuid:p1"]["many"], g["urn:uuid:p1"]["owl:equivalentProperty"]), (True, {"@id": "https://example.org/crew"}))
         self.assertEqual(g["urn:uuid:w1"]["owl:equivalentProperty"], {"@id": "https://example.org/flewOn"})
+        self.assertEqual(g["https://example.org/flewOn"]["@type"], jsonld.PROPERTY, "a term the crate points to is described in it")
         sql = sqlite.script(box).decode()
         self.assertIn("INSERT INTO item_values VALUES ('urn:uuid:a1', 'Crew', 'Armstrong', NULL, NULL, NULL);\n"
                       "INSERT INTO item_values VALUES ('urn:uuid:a1', 'Crew', 'Aldrin', NULL, NULL, NULL);", sql)

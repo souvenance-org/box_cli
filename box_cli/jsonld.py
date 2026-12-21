@@ -628,6 +628,9 @@ def graph(box):
         add(e, "emoji", row.get("emoji"))
         # Its name where it came from (Format.md §9): the row stays itself, and says it is that one too.
         add(e, "owl:equivalentProperty", ref(row["iri"]) if isinstance(row.get("iri"), str) and row["iri"] else None)
+        if isinstance(row.get("iri"), str) and row["iri"]:
+            # RO-Crate asks that a term the crate points to is described in it, with a type and a name.
+            sets[row["iri"]] = {"@id": row["iri"], "@type": PROPERTY, "name": row["iri"]}
         copied(e, row)
         if row.get("inverse") and not prop:
             # The other end's reading is a property of its own, named as the app's OWL export names it.
