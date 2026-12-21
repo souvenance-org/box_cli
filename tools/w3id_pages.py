@@ -229,7 +229,7 @@ PROFILE_BODY = """
 
 
 # The Box about the Box format, deposited in Zenodo: the profile's example.
-EXAMPLE = "https://doi.org/10.5281/zenodo.25497075"
+EXAMPLE = "https://doi.org/10.5281/zenodo.25497074"
 
 
 def profile_page():
