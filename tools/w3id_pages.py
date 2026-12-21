@@ -75,6 +75,7 @@ def page():
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="../../assets/souvenance-icon.png" type="image/png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Souvenance vocabulary</title>
 <meta name="description" content="The terms a Souvenance Box adds to schema.org when it is exported as an RO-Crate, under {jsonld.NS}">
@@ -237,6 +238,7 @@ def profile_page():
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="../../../assets/souvenance-icon.png" type="image/png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Souvenance Box profile</title>
 <meta name="description" content="The RO-Crate profile of a Souvenance Box, version {jsonld.PROFILE_VERSION}: what a Box's crate holds.">
