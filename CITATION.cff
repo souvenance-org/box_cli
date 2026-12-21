@@ -22,6 +22,9 @@ keywords:
   - Souvenance
 identifiers:
   - type: doi
+    value: "10.5281/zenodo.25501992"
+    description: "box-cli, all versions (Zenodo concept DOI)"
+  - type: doi
     value: "10.5281/zenodo.25497075"
     description: "The Box format: a Souvenance Box, the format box-cli reads"
   - type: url
