@@ -8,7 +8,7 @@ authors:
     family-names: Meijer
     affiliation: Sunshine IT
     orcid: "https://orcid.org/0009-0000-7483-5228"
-version: 0.2.1
+version: 0.2.2
 date-released: "2026-12-21"
 license: MIT
 repository-code: "https://github.com/souvenance-org/box_cli"
@@ -21,6 +21,9 @@ keywords:
   - personal information management
   - Souvenance
 identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25497075"
+    description: "The Box format: a Souvenance Box, the format box-cli reads"
   - type: url
     value: "https://w3id.org/souvenance/ns"
     description: The Souvenance vocabulary
