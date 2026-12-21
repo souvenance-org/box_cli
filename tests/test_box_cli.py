@@ -168,6 +168,7 @@ class BoxCliTests(unittest.TestCase):
         with open(path, "wb") as f:
             f.write(sqlite.export(box))
         db = sqlite3.connect(path)
+        self.addCleanup(db.close)
         self.assertEqual(db.execute("SELECT count(*) FROM items").fetchone()[0], len(box.items))
         self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
         views = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'view'")]
@@ -198,7 +199,8 @@ class BoxCliTests(unittest.TestCase):
     def test_a_failed_export_in_place_leaves_the_box_as_it_was(self):
         mem = os.path.join(self.tmp, "sample.mem")
         shutil.copy(SAMPLE, mem)
-        before = open(mem, "rb").read()
+        with open(mem, "rb") as f:
+            before = f.read()
         real = zipfile.ZipFile.writestr
         def full_disk(self, *args, **kwargs):
             raise OSError(28, "No space left on device")
@@ -207,7 +209,8 @@ class BoxCliTests(unittest.TestCase):
             self.assertNotEqual(self.run_quiet("export", mem, "--in-place")[0], 0, "the CLI reports the failure")
         finally:
             zipfile.ZipFile.writestr = real
-        self.assertEqual(open(mem, "rb").read(), before)
+        with open(mem, "rb") as f:
+            self.assertEqual(f.read(), before)
         self.assertFalse(os.path.exists(mem + ".partial"))
 
     def test_a_file_size_needs_no_reading(self):
